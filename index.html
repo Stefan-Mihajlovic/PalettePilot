@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PalettePilot</title>
     <link rel="stylesheet" href="style.css">
+    <script src="licensing.js" defer></script>
     <script src="index.js" defer></script>
 </head>
 <body>
@@ -196,8 +197,26 @@
                 <div><h3>Local backup & import</h3><p>Move palettes, folders, tokens and preferences between devices.</p></div><div class="form-actions"><button id="backup-data" class="small-button" type="button">Download backup</button><label class="outline-button file-button">Import<input id="import-data" type="file" accept="application/json,.json"></label></div>
             </section>
             <section class="pro-panel" aria-label="Palette Pilot Pro license">
-                <div class="pro-panel-heading"><div><span class="eyebrow">Lifetime access</span><h2>Palette Pilot Pro</h2></div><span id="pro-status" class="pro-status">Free</span></div>
-                <div id="pro-inactive"><p class="muted">Unlock unlimited palettes and folders, extraction, generators, accessibility studio, design tokens, side panel, advanced exports and all future Pro updates.</p><label class="field-label">License key<input id="license-key-input" type="text" autocomplete="off" spellcheck="false" placeholder="PPL-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"></label><div class="pro-actions"><button id="activate-pro" class="small-button" type="button">Activate Pro</button><button id="get-pro" class="outline-button" type="button">Get Pro — $9.99</button></div></div>
+                <div class="pro-panel-heading"><h2>Palette Pilot Pro</h2><span id="pro-status" class="pro-status">Free</span></div>
+                <section id="trial-card" class="trial-card hide" aria-labelledby="trial-title">
+                    <div class="pro-panel-heading"><h3 id="trial-title">Try every Pro tool.</h3><span id="trial-badge" class="limit-pill">14 days free</span></div>
+                    <p id="trial-description" class="muted">No card. No automatic charge.</p>
+                    <div id="trial-progress" class="trial-progress hide" role="progressbar" aria-label="Trial time remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span></span></div>
+                    <div class="trial-actions"><button id="start-trial" class="small-button" type="button">Start my 14-day trial</button><button id="cancel-trial" class="text-button hide" type="button" title="Ends Pro access immediately. This trial cannot be restarted.">End trial now</button></div>
+                    <p id="trial-note" class="trial-note">No card required. No automatic charge.</p>
+                    <p id="trial-message" class="license-message" role="status"></p>
+                </section>
+                <div id="pro-inactive">
+                    <div class="pro-purchase">
+                        <div><h3>Keep Pro forever</h3><p class="muted">One payment. All future updates.</p></div>
+                        <button id="get-pro" class="outline-button" type="button">Get Pro — $9.99</button>
+                    </div>
+                    <details class="pro-license-entry">
+                        <summary>Already have a license?<span class="license-chevron" aria-hidden="true"></span></summary>
+                        <label class="field-label">License key<input id="license-key-input" type="text" autocomplete="off" spellcheck="false" placeholder="PPL-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"></label>
+                        <button id="activate-pro" class="outline-button" type="button">Activate Pro</button>
+                    </details>
+                </div>
                 <div id="pro-active" class="hide"><p id="pro-summary" class="muted">Lifetime Pro is active on this installation.</p><div class="pro-actions"><button id="purchase-details" class="small-button" type="button">Purchase details</button><button id="transfer-pro" class="outline-button" type="button">Transfer device</button></div></div>
                 <p id="license-message" class="license-message" role="status"></p>
             </section>

@@ -1,28 +1,31 @@
-const PALETTE_PRODUCT = 'palette_pilot_pro';
+importScripts('licensing.js');
 const INSTALLATION_ID_KEY = 'palettePilotProInstallationId';
 const ENTITLEMENT_KEY = 'palettePilotProEntitlement';
 const PENDING_COMMAND_KEY = 'palettePilotPendingCommand';
 const SHORTCUT_COLOR_KEY = 'palettePilotShortcutColor';
 const QUICK_PICK_KEY = 'palettePilotQuickPick';
 const PICKER_SCREENSHOT_KEY = 'palettePilotPickerScreenshot';
-const PUBLIC_JWK = {kty:'EC',x:'AZpnxE_j3aaAUwUkzkVbagqa-j7HoVmCbsTLglwGvgs',y:'B9jdmU1uF6mSdkPwICYXfov8S5s3WeNQ_Y8susG6d9Y',crv:'P-256'};
 
-function b64Bytes(value){const normalized=value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'=');return Uint8Array.from(atob(normalized),character=>character.charCodeAt(0))}
-function bytesHex(bytes){return Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('')}
-async function installationClaim(id){return bytesHex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id))))}
-async function verifyEntitlement(entitlement,installationId){
-    if(!entitlement?.token||typeof entitlement.expiresAt!=='number'||typeof installationId!=='string')return false;
-    try{
-        const [encodedHeader,encodedPayload,signature]=entitlement.token.split('.');
-        const header=JSON.parse(new TextDecoder().decode(b64Bytes(encodedHeader)));
-        const payload=JSON.parse(new TextDecoder().decode(b64Bytes(encodedPayload)));
-        const now=Math.floor(Date.now()/1000);
-        if(header.alg!=='ES256'||header.typ!=='PPL-ENT'||payload.product!==PALETTE_PRODUCT||payload.plan!=='lifetime'||payload.exp<=now||entitlement.expiresAt<=now||payload.installation!==await installationClaim(installationId))return false;
-        const key=await crypto.subtle.importKey('jwk',PUBLIC_JWK,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
-        return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64Bytes(signature),new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`));
-    }catch{return false}
+const verifyEntitlement = PalettePilotLicensing.verifyEntitlement;
+const TRIAL_KEY = 'palettePilotTrial';
+let installationTask;
+async function ensureInstallationId(){
+    // All surfaces ask the service worker, so concurrent first opens share one ID.
+    if(!installationTask)installationTask=(async()=>{
+        const stored=await chrome.storage.local.get(INSTALLATION_ID_KEY);
+        if(typeof stored[INSTALLATION_ID_KEY]==='string')return stored[INSTALLATION_ID_KEY];
+        const id=crypto.randomUUID();
+        await chrome.storage.local.set({[INSTALLATION_ID_KEY]:id});
+        return id;
+    })().finally(()=>{installationTask=null});
+    return installationTask;
 }
-async function hasProAccess(){const stored=await chrome.storage.local.get([INSTALLATION_ID_KEY,ENTITLEMENT_KEY]);return verifyEntitlement(stored[ENTITLEMENT_KEY],stored[INSTALLATION_ID_KEY])}
+async function hasProAccess(){
+    const stored=await chrome.storage.local.get([INSTALLATION_ID_KEY,ENTITLEMENT_KEY,TRIAL_KEY]);
+    const id=stored[INSTALLATION_ID_KEY];
+    if(await verifyEntitlement(stored[ENTITLEMENT_KEY],id))return true;
+    return stored[TRIAL_KEY]?.trial?.status==='active'&&!!await verifyEntitlement(stored[TRIAL_KEY]?.entitlement,id,true);
+}
 async function openWorkspace(windowId){
     try{await chrome.sidePanel.open({windowId});return}
     catch{}
@@ -61,6 +64,7 @@ async function queueCommandAndOpen(command,windowId){
 }
 
 chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{
+    if(message?.type==='palettePilotInstallationId'){ensureInstallationId().then(sendResponse);return true}
     if(message?.type!=='palettePilotShortcutColorPicked'||!/^#[0-9A-F]{6}$/i.test(message.color||''))return;
     const color=message.color.toUpperCase();
     chrome.storage.local.set({[SHORTCUT_COLOR_KEY]:{color,createdAt:Date.now()}}).then(()=>chrome.runtime.sendMessage({type:'palettePilotShortcutColorReady',color}).catch(()=>{})).then(()=>sendResponse({saved:true}));

@@ -10,10 +10,10 @@ const LICENSE_KEY = 'palettePilotProLicenseKey';
 const INSTALLATION_ID_KEY = 'palettePilotProInstallationId';
 const ENTITLEMENT_KEY = 'palettePilotProEntitlement';
 const LICENSE_META_KEY = 'palettePilotProLicenseMeta';
+const TRIAL_KEY = 'palettePilotTrial';
 const PENDING_COMMAND_KEY = 'palettePilotPendingCommand';
 const SHORTCUT_COLOR_KEY = 'palettePilotShortcutColor';
 const QUICK_PICK_KEY = 'palettePilotQuickPick';
-const PUBLIC_JWK = {kty:'EC',x:'AZpnxE_j3aaAUwUkzkVbagqa-j7HoVmCbsTLglwGvgs',y:'B9jdmU1uF6mSdkPwICYXfov8S5s3WeNQ_Y8susG6d9Y',crv:'P-256'};
 const PRO_FORMATS = new Set(['csv','scss','tailwind','json','svg','png','ase','pdf']);
 const TOKEN_NAMES = ['background','surface','text','primary','secondary','accent','success','warning','error'];
 const IS_SIDE_PANEL = new URLSearchParams(location.search).get('surface') === 'sidepanel';
@@ -34,6 +34,13 @@ let quickPick = localStorage.getItem('quickPick') === 'true';
 let quickExportFormat = localStorage.getItem('palettePilotExportFormat') || 'txt';
 let theme = localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
 let isProActive = false;
+let proPlan = null;
+let proValidUntil = 0;
+let trialState = null;
+let trialBusy = false;
+let licenseBusy = false;
+let trialRevision = 0;
+let accessRefreshId = 0;
 let generatedColors = [];
 let gradientStops = [
     {id:'gradient-stop-1',color:'#FF006A',position:0},
@@ -94,26 +101,133 @@ async function copy(text){try{await navigator.clipboard.writeText(text);showToas
 function storageGet(keys){if(!globalThis.chrome?.storage?.local)return Promise.resolve({});return new Promise(resolve=>chrome.storage.local.get(keys,resolve))}
 function storageSet(values){if(!globalThis.chrome?.storage?.local)return Promise.resolve();return new Promise(resolve=>chrome.storage.local.set(values,resolve))}
 function storageRemove(keys){if(!globalThis.chrome?.storage?.local)return Promise.resolve();return new Promise(resolve=>chrome.storage.local.remove(keys,resolve))}
-function b64Bytes(value){const s=value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'=');return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
-function bytesHex(bytes){return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')}
-async function installationClaim(id){return bytesHex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id))))}
-async function verifyEntitlement(entitlement,installationId){if(!entitlement?.token||typeof entitlement.expiresAt!=='number')return null;try{const [a,b,c]=entitlement.token.split('.'),header=JSON.parse(new TextDecoder().decode(b64Bytes(a))),payload=JSON.parse(new TextDecoder().decode(b64Bytes(b))),now=Math.floor(Date.now()/1000);if(header.alg!=='ES256'||header.typ!=='PPL-ENT'||payload.product!==PALETTE_PRODUCT||payload.plan!=='lifetime'||payload.exp<=now||entitlement.expiresAt<=now||payload.installation!==await installationClaim(installationId))return null;const key=await crypto.subtle.importKey('jwk',PUBLIC_JWK,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64Bytes(c),new TextEncoder().encode(`${a}.${b}`))?payload:null}catch{return null}}
-async function api(path,body){const response=await fetch(`${API_URL}${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({product:PALETTE_PRODUCT,...body})}),data=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(data.error?.message||'Could not contact the license server.');error.code=data.error?.code;error.status=response.status;throw error}return data}
-async function installationId(){const stored=await storageGet(INSTALLATION_ID_KEY);if(typeof stored[INSTALLATION_ID_KEY]==='string')return stored[INSTALLATION_ID_KEY];const id=crypto.randomUUID();await storageSet({[INSTALLATION_ID_KEY]:id});return id}
+const verifyEntitlement = PalettePilotLicensing.verifyEntitlement;
+async function api(path,body){const response=await fetch(`${API_URL}${path}`,{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({product:PALETTE_PRODUCT,...body})}),data=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(data.error?.message||'Could not contact the license server.');error.code=data.error?.code;error.status=response.status;throw error}return data}
+async function installationId(){return chrome.runtime.sendMessage({type:'palettePilotInstallationId'})}
 function licenseMessage(message='',success=false){$('#license-message').textContent=message;$('#license-message').classList.toggle('success',success)}
-function licenseButtons(disabled){['#activate-pro','#get-pro','#purchase-details','#transfer-pro'].forEach(id=>$(id).disabled=disabled)}
-function applyProState(active,license=null,offline=false){isProActive=!!active;$('#pro-badge').classList.toggle('hide',!active);$('#pro-inactive').classList.toggle('hide',active);$('#pro-active').classList.toggle('hide',!active);$('#pro-status').textContent=active?'Active':'Free';$('#pro-status').classList.toggle('active',active);$('#history-limit').classList.toggle('hide',active);$$('.pro-feature').forEach(el=>el.classList.toggle('locked',!active));$$('[data-pro-format]').forEach(el=>{el.disabled=!active;el.classList.toggle('disabled',!active)});$$('.pro-only').forEach(el=>el.classList.toggle('disabled',!active));if(!active&&PRO_FORMATS.has(quickExportFormat))quickExportFormat='txt';if(active){$('#pro-summary').textContent=`Lifetime Pro${license?.lastFour?` •••• ${license.lastFour}`:''} is active on this installation.`;licenseMessage(offline?'Offline verification active. We will sync again when online.':'License verified.',true)}syncQuickExport();renderAll()}
+function licenseButtons(disabled){licenseBusy=disabled;$('#start-trial').disabled=disabled||trialBusy;$('#cancel-trial').disabled=disabled||trialBusy;['#activate-pro','#get-pro','#purchase-details','#transfer-pro'].forEach(id=>$(id).disabled=disabled)}
+function applyProState(active,license=null,offline=false,plan='lifetime',expiresAt=0){isProActive=!!active;proPlan=active?plan:null;proValidUntil=active?expiresAt:0;$('#pro-badge').classList.toggle('hide',!active);$('#pro-badge').textContent=proPlan==='trial'?'Trial':'Pro';$('#pro-inactive').classList.toggle('hide',active&&proPlan!=='trial');$('#pro-active').classList.toggle('hide',!active||proPlan==='trial');$('#pro-status').textContent=active?(proPlan==='trial'?'Trial':'Active'):'Free';$('#pro-status').classList.toggle('active',active);$('#history-limit').classList.toggle('hide',active);$$('.pro-feature').forEach(el=>el.classList.toggle('locked',!active));$$('[data-pro-format]').forEach(el=>{el.disabled=!active;el.classList.toggle('disabled',!active)});$$('.pro-only').forEach(el=>el.classList.toggle('disabled',!active));if(!active&&PRO_FORMATS.has(quickExportFormat))quickExportFormat='txt';if(active&&proPlan!=='trial'){$('#pro-summary').textContent=`Lifetime Pro${license?.lastFour?` •••• ${license.lastFour}`:''} is active on this installation.`;licenseMessage(offline?'Offline verification active. We will sync again when online.':'License verified.',true)}syncQuickExport();renderAll();renderTrial()}
 function hideProWelcome(){const welcome=$('#pro-welcome');if(welcome.classList.contains('hide')||welcome.classList.contains('is-leaving'))return;clearTimeout(proWelcomeTimer);welcome.classList.remove('is-visible');welcome.classList.add('is-leaving');setTimeout(()=>{welcome.classList.add('hide');welcome.classList.remove('is-leaving');const focusTarget=isProActive?$('#transfer-pro'):$('#activate-pro');if(focusTarget&&!focusTarget.closest('.hide'))focusTarget.focus()},320)}
 function showProWelcome(){const welcome=$('#pro-welcome');closeLicenseTransfer();clearTimeout(proWelcomeTimer);welcome.classList.remove('hide','is-leaving');void welcome.offsetWidth;welcome.classList.add('is-visible');proWelcomeTimer=setTimeout(hideProWelcome,7000);setTimeout(()=>{if(welcome.classList.contains('is-visible'))$('#dismiss-pro-welcome').focus()},620)}
-async function activateLicense(){const key=$('#license-key-input').value.trim().toUpperCase();if(!/^PPL(?:-[A-Z0-9]{5}){5}$/.test(key)){licenseMessage('Enter a valid PPL license key.');return}licenseButtons(true);licenseMessage('Activating this installation…');try{const id=await installationId(),result=await api('/v1/license/activate',{licenseKey:key,installationId:id,extensionVersion:chrome.runtime.getManifest().version});if(!await verifyEntitlement(result.entitlement,id))throw new Error('Invalid entitlement.');await storageSet({[LICENSE_KEY]:key,[ENTITLEMENT_KEY]:result.entitlement,[LICENSE_META_KEY]:result.license});applyProState(true,result.license);showProWelcome()}catch(error){licenseMessage(({license_not_found:'That license key could not be found.',activation_limit_reached:'This key is already active on three installations.'})[error.code]||error.message)}finally{licenseButtons(false)}}
-async function validateLicense(){const stored=await storageGet([LICENSE_KEY,INSTALLATION_ID_KEY,ENTITLEMENT_KEY,LICENSE_META_KEY]),key=stored[LICENSE_KEY];if(typeof key!=='string'){applyProState(false);await consumePendingCommand();return}$('#license-key-input').value=key;const id=await installationId(),cached=await verifyEntitlement(stored[ENTITLEMENT_KEY],id);if(cached)applyProState(true,stored[LICENSE_META_KEY],true);await consumePendingCommand();try{const result=await api('/v1/license/validate',{licenseKey:key,installationId:id,extensionVersion:chrome.runtime.getManifest().version});if(!await verifyEntitlement(result.entitlement,id))throw new Error('Invalid entitlement.');await storageSet({[ENTITLEMENT_KEY]:result.entitlement,[LICENSE_META_KEY]:result.license});applyProState(true,result.license)}catch(error){if(cached&&(!error.status||error.status>=500))return;await storageRemove([LICENSE_KEY,ENTITLEMENT_KEY,LICENSE_META_KEY]);applyProState(false);licenseMessage('This installation needs to be activated again.')}}
+async function activateLicense(){if(licenseBusy||trialBusy)return;const key=$('#license-key-input').value.trim().toUpperCase();if(!/^PPL(?:-[A-Z0-9]{5}){5}$/.test(key)){licenseMessage('Enter a valid PPL license key.');return}licenseButtons(true);licenseMessage('Activating this installation…');try{const id=await installationId(),result=await api('/v1/license/activate',{licenseKey:key,installationId:id,extensionVersion:chrome.runtime.getManifest().version});if(!await verifyEntitlement(result.entitlement,id))throw new Error('Invalid entitlement.');await storageSet({[LICENSE_KEY]:key,[ENTITLEMENT_KEY]:result.entitlement,[LICENSE_META_KEY]:result.license});applyProState(true,result.license,false,'lifetime',result.entitlement.expiresAt);showProWelcome()}catch(error){licenseMessage(({license_not_found:'That license key could not be found.',activation_limit_reached:'This key is already active on three installations.'})[error.code]||error.message)}finally{licenseButtons(false)}}
+async function validateLicense(){const stored=await storageGet([LICENSE_KEY,INSTALLATION_ID_KEY,ENTITLEMENT_KEY,LICENSE_META_KEY]),key=stored[LICENSE_KEY];if(typeof key!=='string'){applyProState(false);await restoreTrial();return}$('#license-key-input').value=key;const id=await installationId(),cached=await verifyEntitlement(stored[ENTITLEMENT_KEY],id);if(cached)applyProState(true,stored[LICENSE_META_KEY],true,'lifetime',Math.min(cached.exp,stored[ENTITLEMENT_KEY].expiresAt));await consumePendingCommand();try{const result=await api('/v1/license/validate',{licenseKey:key,installationId:id,extensionVersion:chrome.runtime.getManifest().version});if(!await verifyEntitlement(result.entitlement,id))throw new Error('Invalid entitlement.');await storageSet({[ENTITLEMENT_KEY]:result.entitlement,[LICENSE_META_KEY]:result.license});applyProState(true,result.license,false,'lifetime',result.entitlement.expiresAt)}catch(error){if(cached&&(!error.status||error.status>=500))return;await storageRemove([LICENSE_KEY,ENTITLEMENT_KEY,LICENSE_META_KEY]);applyProState(false);licenseMessage('This installation needs to be activated again.');await restoreTrial()}}
 function closeLicenseTransfer(){$('#transfer-license-modal').classList.add('hide')}
 async function openLicenseTransfer(){const stored=await storageGet(LICENSE_KEY),key=stored[LICENSE_KEY];if(!key){licenseMessage('The saved license key could not be found.');return}$('#transfer-license-key').textContent=key;$('#transfer-license-message').textContent='';$('#transfer-license-message').classList.add('hide');$('#copy-transfer-license').textContent='Copy';$('#confirm-transfer').textContent='Confirm transfer';$('#confirm-transfer').disabled=false;$('#transfer-license-modal').classList.remove('hide');$('#copy-transfer-license').focus()}
 async function copyTransferLicense(){const key=$('#transfer-license-key').textContent;try{await navigator.clipboard.writeText(key);$('#copy-transfer-license').textContent='Copied'}catch{const selection=window.getSelection(),range=document.createRange();range.selectNodeContents($('#transfer-license-key'));selection.removeAllRanges();selection.addRange(range);$('#copy-transfer-license').textContent='Selected'}}
-async function confirmLicenseTransfer(){const confirm=$('#confirm-transfer'),message=$('#transfer-license-message');licenseButtons(true);confirm.disabled=true;confirm.textContent='Transferring…';message.classList.add('hide');try{const stored=await storageGet([LICENSE_KEY,INSTALLATION_ID_KEY]);await api('/v1/license/deactivate',{licenseKey:stored[LICENSE_KEY],installationId:stored[INSTALLATION_ID_KEY]});await storageRemove([LICENSE_KEY,ENTITLEMENT_KEY,LICENSE_META_KEY]);$('#license-key-input').value='';closeLicenseTransfer();applyProState(false);licenseMessage('Transfer ready. Activate the copied key on your other device.',true)}catch(error){message.textContent=error.message;message.classList.remove('hide')}finally{licenseButtons(false);confirm.disabled=false;confirm.textContent='Confirm transfer'}}
+async function confirmLicenseTransfer(){const confirm=$('#confirm-transfer'),message=$('#transfer-license-message');licenseButtons(true);confirm.disabled=true;confirm.textContent='Transferring…';message.classList.add('hide');try{const stored=await storageGet([LICENSE_KEY,INSTALLATION_ID_KEY]);await api('/v1/license/deactivate',{licenseKey:stored[LICENSE_KEY],installationId:stored[INSTALLATION_ID_KEY]});await storageRemove([LICENSE_KEY,ENTITLEMENT_KEY,LICENSE_META_KEY]);$('#license-key-input').value='';closeLicenseTransfer();applyProState(false);await restoreTrial();licenseMessage('Transfer ready. Activate the copied key on your other device.',true)}catch(error){message.textContent=error.message;message.classList.remove('hide')}finally{licenseButtons(false);confirm.disabled=false;confirm.textContent='Confirm transfer'}}
 
-function switchView(name){$$('.workspace-view').forEach(v=>v.classList.toggle('active',v.dataset.view===name));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.viewTarget===name));const settingsActive=name==='settings',settingsButton=$('#settings-button');settingsButton.classList.toggle('active',settingsActive);settingsButton.setAttribute('aria-pressed',String(settingsActive));if(name==='accessibility')renderAccessibility();if(name==='export')renderExport();if(name==='create')renderGenerator();if(settingsActive)void renderKeyboardShortcuts()}
-function requirePro(feature){if(isProActive)return true;switchView('settings');licenseMessage(`${feature} is included with Palette Pilot Pro.`);showToast(`${feature} is a Pro feature.`);return false}
+function renderTrial(){
+    const paid=isProActive&&proPlan!=='trial';
+    $('#trial-card').classList.toggle('hide',!trialState||paid);
+    if(!trialState||paid)return;
+    const active=isProActive&&proPlan==='trial',cancelled=trialState.status==='cancelled';
+    const ended=cancelled||trialState.status==='expired';
+    const remaining=Math.max(0,(trialState.expiresAt||0)*1000-Date.now());
+    const days=Math.ceil(remaining/86400000);
+    $('#trial-title').textContent=active?'All yours. Try it out.':cancelled?'Your trial is cancelled.':ended?'Your trial has ended.':'Try every Pro tool.';
+    $('#trial-badge').textContent=active?(days>1?`${days} days left`:'Less than a day left'):ended?'Free plan':'14 days free';
+    $('#trial-description').textContent=active
+        ?`Every Pro tool is unlocked until ${new Date(trialState.expiresAt*1000).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}.`
+        :ended?'Your palettes and folders are safe. Get lifetime Pro to use every tool again.':'Unlimited palettes, color tools and advanced exports. All yours to explore for 14 days.';
+    $('#trial-note').classList.toggle('hide',ended);
+    const progress=$('#trial-progress');
+    progress.classList.toggle('hide',!active);
+    const percent=Math.max(0,Math.min(100,remaining/((trialState.expiresAt-trialState.startedAt)*1000)*100))||0;
+    progress.setAttribute('aria-valuenow',String(Math.round(percent)));
+    progress.firstElementChild.style.width=`${percent}%`;
+    $('#start-trial').classList.toggle('hide',active||ended);
+    $('#cancel-trial').classList.toggle('hide',!active);
+}
+function applyTrial(result,payload){
+    // Network responses arriving after a purchase must never replace lifetime access.
+    if(isProActive&&proPlan==='lifetime')return;
+    trialState=payload?{...result.trial,status:'active',expiresAt:payload.exp,startedAt:payload.startedAt}:result.trial;
+    applyProState(!!payload,null,false,'trial',payload?.exp||0);
+    licenseMessage();
+}
+function checkAccessExpiry(){
+    if(!isProActive||!proValidUntil||proValidUntil>Date.now()/1000)return;
+    const wasTrial=proPlan==='trial';
+    if(wasTrial&&trialState)trialState={...trialState,status:'expired'};
+    applyProState(false);
+    if(wasTrial)$('#trial-message').textContent='Your trial has ended. Your saved work is still here.';
+}
+async function syncStoredAccess(){
+    const refreshId=++accessRefreshId;
+    const stored=await storageGet([INSTALLATION_ID_KEY,ENTITLEMENT_KEY,LICENSE_META_KEY,TRIAL_KEY]);
+    const id=stored[INSTALLATION_ID_KEY];
+    const paid=await verifyEntitlement(stored[ENTITLEMENT_KEY],id);
+    const result=stored[TRIAL_KEY];
+    const trial=result?.trial?.status==='active'?await verifyEntitlement(result.entitlement,id,true):null;
+    if(refreshId!==accessRefreshId)return;
+    if(paid){applyProState(true,stored[LICENSE_META_KEY],false,'lifetime',paid.exp);return}
+    if(result?.trial){
+        // An invalid/expired cached token never grants access, even if metadata says active.
+        proPlan=null;
+        applyTrial({trial:{...result.trial,status:!trial&&result.trial.status==='active'?'expired':result.trial.status}},trial);
+    }else applyProState(false);
+}
+async function verifyTrialResult(result,id){
+    if(result?.trial?.product!==PALETTE_PRODUCT||!['eligible','active','expired','cancelled'].includes(result.trial.status))throw new Error('Could not verify your trial. Please try again.');
+    const payload=result.trial.status==='active'?await verifyEntitlement(result.entitlement,id,true):null;
+    if(result.trial.status==='active'&&!payload||result.trial.status!=='active'&&result.entitlement)throw new Error('Could not verify your trial. Please try again.');
+    return payload;
+}
+async function restoreTrial(){
+    const id=await installationId();
+    await syncStoredAccess();
+    if(isProActive&&proPlan==='lifetime')return;
+    const revision=trialRevision;
+    try{
+        const result=await api('/v1/trial/status',{installationId:id});
+        const payload=await verifyTrialResult(result,id);
+        if(revision!==trialRevision)return;
+        await storageSet({[TRIAL_KEY]:result});
+        applyTrial(result,payload);
+    }catch(error){
+        // Offline access lasts only until the signed deadline. Status never starts a trial.
+        checkAccessExpiry();
+        if(!isProActive&&trialState)$('#trial-message').textContent=error.code==='trial_unavailable'?'Trials are temporarily unavailable. Please try again later.':'Connect to the internet to check your trial.';
+    }
+}
+async function startTrial(){
+    if(trialBusy||licenseBusy||isProActive)return;
+    trialBusy=true;
+    const revision=++trialRevision;
+    $('#start-trial').disabled=true;
+    $('#start-trial').textContent='Starting your trial…';
+    $('#trial-message').textContent='';
+    try{
+        const id=await installationId(),result=await api('/v1/trial/start',{installationId:id});
+        const payload=await verifyTrialResult(result,id);
+        if(revision!==trialRevision)return;
+        await storageSet({[TRIAL_KEY]:result});
+        applyTrial(result,payload);
+        if(payload){showToast('Your 14-day Pro trial is ready.',true);$('#get-pro').focus()}
+    }catch(error){$('#trial-message').textContent=error.message||'Could not start your trial. Please try again.'}
+    finally{trialBusy=false;$('#start-trial').disabled=licenseBusy;$('#start-trial').textContent='Start my 14-day trial'}
+}
+async function cancelTrial(){
+    if(trialBusy||licenseBusy||proPlan!=='trial')return;
+    trialBusy=true;
+    ++trialRevision;
+    $('#cancel-trial').disabled=true;
+    $('#trial-message').textContent='Ending your trial…';
+    try{
+        const id=await installationId(),result=await api('/v1/trial/cancel',{installationId:id});
+        await verifyTrialResult(result,id);
+        if(result.trial.status!=='cancelled')throw new Error('Could not end your trial. Please try again.');
+        await storageSet({[TRIAL_KEY]:result});
+        applyTrial(result,null);
+        $('#trial-message').textContent='Trial ended. This installation cannot start another trial.';
+        $('#get-pro').focus();
+    }catch(error){$('#trial-message').textContent=error.message||'Could not end your trial. Please try again.'}
+    finally{trialBusy=false;$('#cancel-trial').disabled=licenseBusy}
+}
+
+
+function switchView(name){$$('.workspace-view').forEach(v=>v.classList.toggle('active',v.dataset.view===name));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.viewTarget===name));const settingsActive=name==='settings',settingsButton=$('#settings-button');settingsButton.classList.toggle('active',settingsActive);settingsButton.setAttribute('aria-pressed',String(settingsActive));if(name==='accessibility')renderAccessibility();if(name==='export')renderExport();if(name==='create')renderGenerator();if(settingsActive){void renderKeyboardShortcuts();if(!isProActive&&!trialState&&!IS_LOCAL_PREVIEW)void restoreTrial()}}
+function requirePro(feature){checkAccessExpiry();if(isProActive)return true;switchView('settings');licenseMessage(`${feature} is included with Palette Pilot Pro.`);showToast(`${feature} is a Pro feature.`);return false}
 function renderStrip(container,colors){container.innerHTML='';container.classList.toggle('empty',!colors.length);if(!colors.length){container.innerHTML='<span>No colors saved yet.</span>';return}colors.forEach(color=>{const el=document.createElement('span');el.className='strip-color';el.style.background=color;el.dataset.color=color;el.title=color;el.addEventListener('click',()=>copy(color));container.append(el)})}
 function colorPopup(color){
     $('.color-popup-backdrop')?.remove();
@@ -271,7 +385,7 @@ function bindEvents(){
     $('#theme-input').checked=theme==='light';$('#theme-input').onchange=e=>{applyTheme(e.target.checked?'light':'dark');localStorage.setItem(THEME_KEY,theme)};$('#quickpick-input').checked=quickPick;$('#quickpick-input').onchange=e=>{quickPick=e.target.checked;localStorage.setItem('quickPick',quickPick);void storageSet({[QUICK_PICK_KEY]:quickPick})};$('#quick-export-format').onchange=e=>{if(PRO_FORMATS.has(e.target.value)&&!requirePro(`${e.target.value.toUpperCase()} export`))return;quickExportFormat=e.target.value;localStorage.setItem('palettePilotExportFormat',quickExportFormat);syncQuickExport()};$('#remap-shortcuts').onclick=openShortcutSettings;
     $('#backup-data').onclick=()=>{if(!requirePro('Local backup'))return;download(new Blob([JSON.stringify({version:2,workspace:state,history:pickedColors,quickPick,quickExportFormat,theme},null,2)],{type:'application/json'}),`PalettePilot-Backup-${new Date().toISOString().slice(0,10)}.json`)};$('#import-data').onchange=e=>importBackup(e.target.files[0]);
     $$('.pro-feature').forEach(el=>el.addEventListener('click',e=>{if(!isProActive){e.preventDefault();e.stopPropagation();requirePro(el.dataset.feature||'This feature')}}));$$('.pro-only').forEach(el=>el.addEventListener('click',e=>{if(!isProActive){e.preventDefault();e.stopPropagation();requirePro('This feature')}}));
-    $('#activate-pro').onclick=activateLicense;$('#license-key-input').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g,'');licenseMessage()};$('#license-key-input').onkeydown=e=>{if(e.key==='Enter')activateLicense()};$('#get-pro').onclick=()=>chrome.tabs.create({url:PRO_URL});$('#purchase-details').onclick=async()=>{try{const stored=await storageGet(LICENSE_KEY),result=await api('/v1/billing/portal',{licenseKey:stored[LICENSE_KEY]});chrome.tabs.create({url:result.url})}catch(error){licenseMessage(error.message)}};$('#transfer-pro').onclick=openLicenseTransfer;$('#copy-transfer-license').onclick=copyTransferLicense;$('#confirm-transfer').onclick=confirmLicenseTransfer;$('#close-transfer').onclick=closeLicenseTransfer;$('#cancel-transfer').onclick=closeLicenseTransfer;$('#transfer-license-modal').onclick=e=>{if(e.target===$('#transfer-license-modal'))closeLicenseTransfer()};$('#dismiss-pro-welcome').onclick=hideProWelcome;$('#pro-welcome').onclick=e=>{if(e.target===$('#pro-welcome'))hideProWelcome()};document.addEventListener('keydown',handleKeyboardShortcut);document.addEventListener('keydown',e=>{const welcome=$('#pro-welcome');if(!welcome.classList.contains('hide')){if(e.key==='Escape')hideProWelcome();if(e.key==='Tab'){e.preventDefault();$('#dismiss-pro-welcome').focus()}return}if(e.key==='Escape')closeLicenseTransfer()});
+    $('#start-trial').onclick=startTrial;$('#cancel-trial').onclick=cancelTrial;$('#activate-pro').onclick=activateLicense;$('#license-key-input').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g,'');licenseMessage()};$('#license-key-input').onkeydown=e=>{if(e.key==='Enter')activateLicense()};$('#get-pro').onclick=()=>chrome.tabs.create({url:PRO_URL});$('#purchase-details').onclick=async()=>{try{const stored=await storageGet(LICENSE_KEY),result=await api('/v1/billing/portal',{licenseKey:stored[LICENSE_KEY]});chrome.tabs.create({url:result.url})}catch(error){licenseMessage(error.message)}};$('#transfer-pro').onclick=openLicenseTransfer;$('#copy-transfer-license').onclick=copyTransferLicense;$('#confirm-transfer').onclick=confirmLicenseTransfer;$('#close-transfer').onclick=closeLicenseTransfer;$('#cancel-transfer').onclick=closeLicenseTransfer;$('#transfer-license-modal').onclick=e=>{if(e.target===$('#transfer-license-modal'))closeLicenseTransfer()};$('#dismiss-pro-welcome').onclick=hideProWelcome;$('#pro-welcome').onclick=e=>{if(e.target===$('#pro-welcome'))hideProWelcome()};document.addEventListener('keydown',handleKeyboardShortcut);document.addEventListener('keydown',e=>{const welcome=$('#pro-welcome');if(!welcome.classList.contains('hide')){if(e.key==='Escape')hideProWelcome();if(e.key==='Tab'){e.preventDefault();$('#dismiss-pro-welcome').focus()}return}if(e.key==='Escape')closeLicenseTransfer()});
     $('#open-side-panel').onclick=toggleSidePanel;
 }
 function syncQuickExport(){if(!isProActive&&PRO_FORMATS.has(quickExportFormat))quickExportFormat='txt';$('#quick-export-format').value=quickExportFormat;$('#quick-export-label').textContent=`Export as ${quickExportFormat.toUpperCase()}`;localStorage.setItem('palettePilotExportFormat',quickExportFormat)}
@@ -279,7 +393,10 @@ function importBackup(file){if(!file||!requirePro('Local backup and import'))ret
 
 applyTheme();
 window.addEventListener('storage',event=>{if(event.key===THEME_KEY)applyTheme(event.newValue)});
-window.addEventListener('focus',()=>void renderKeyboardShortcuts());
+window.addEventListener('focus',()=>{checkAccessExpiry();void renderKeyboardShortcuts()});
+document.addEventListener('visibilitychange',checkAccessExpiry);
+setInterval(()=>{checkAccessExpiry();if(proPlan==='trial')renderTrial()},1000);
+if(globalThis.chrome?.storage?.onChanged)chrome.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||IS_LOCAL_PREVIEW)return;if(changes[TRIAL_KEY])trialRevision++;if([TRIAL_KEY,ENTITLEMENT_KEY,INSTALLATION_ID_KEY].some(key=>changes[key]))void syncStoredAccess()});
 if(globalThis.chrome?.runtime?.onMessage)chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{if(message?.type==='palettePilotCommandReady'){licenseReadyPromise.then(consumePendingCommand).then(()=>sendResponse({handled:true}));return true}if(message?.type==='palettePilotShortcutColorReady'){acceptShortcutColor(message.color);void storageRemove(SHORTCUT_COLOR_KEY)}});
 configureSidePanelButton();
 void renderKeyboardShortcuts();

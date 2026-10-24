@@ -372,3 +372,37 @@ html[data-theme="light"] #gradient-angle-control>div,html[data-theme="light"] .g
 html[data-theme="light"] .gradient-track{border-color:rgba(76,25,50,.2)}
 html[data-theme="light"] .gradient-stop-handle,html[data-theme="light"] .gradient-stop-handle::after{border-color:#fff}
 html[data-theme="light"] .gradient-remove-stop{background:#fff;color:#492335}
+
+/* Give the trial, purchase and existing-license flows their own space. */
+.pro-panel{padding:18px}
+.pro-panel>.pro-panel-heading{margin-bottom:20px}
+.pro-panel>.pro-panel-heading h2{font-size:.94rem}
+.trial-card{padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.trial-card .pro-panel-heading{align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+.trial-card h3{font-size:.94rem;line-height:1.4;letter-spacing:-.02em}
+.trial-card .limit-pill{padding:4px 8px;font-size:.57rem}
+.trial-card .muted{margin-top:12px;font-size:.66rem;line-height:1.75;max-width:32ch}
+.trial-progress{height:5px;margin-top:18px;overflow:hidden;border-radius:999px;background:var(--line)}
+.trial-progress span{display:block;height:100%;background:var(--pink);border-radius:inherit}
+.trial-actions{display:flex;align-items:center;margin-top:20px}
+.trial-actions .small-button{width:100%;min-height:40px;border-radius:7px;font-size:.69rem}
+.trial-actions .text-button{min-height:28px;font-size:.61rem}
+.trial-note{margin-top:10px;color:var(--muted);font-size:.55rem;line-height:1.6;text-align:center}
+.pro-purchase{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:22px 0}
+.pro-purchase h3{font-size:.74rem;font-weight:600}
+.pro-purchase .muted{margin-top:5px;font-size:.56rem;line-height:1.6}
+.pro-purchase .outline-button{min-height:36px;padding:8px 11px;white-space:nowrap;font-size:.61rem}
+.pro-license-entry{border-top:1px solid var(--line)}
+.pro-license-entry summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 0 2px;color:var(--muted);font-size:.64rem;cursor:pointer;list-style:none}
+.pro-license-entry summary::-webkit-details-marker{display:none}
+.pro-license-entry summary:hover{color:inherit}
+.license-chevron{width:7px;height:7px;margin-right:3px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg)}
+.pro-license-entry[open] .license-chevron{transform:rotate(225deg)}
+.pro-license-entry .field-label{margin-top:18px;gap:6px}
+.pro-license-entry input{min-height:39px;font-size:.6rem}
+.pro-license-entry>.outline-button{width:100%;min-height:36px;margin-top:12px}
+.pro-panel button:focus-visible,.pro-license-entry summary:focus-visible{outline:2px solid var(--pink-2);outline-offset:4px}
+.pro-panel .license-message:empty{display:none}
+.pro-panel>.license-message:not(:empty){margin-top:16px;line-height:1.6}
+.trial-card .license-message:not(:empty){margin-top:12px;line-height:1.6}
+.trial-card button:disabled{opacity:.55;cursor:wait}
