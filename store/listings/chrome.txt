@@ -1,0 +1,29 @@
+Pick a color anywhere on your screen, copy its code and build a palette around it. Palette Pilot brings a color picker, palette generator and contrast checker to Google Chrome.
+
+Start with a logo, a photo or a button on a website. Use the eyedropper to sample a color, lock it in the generator and press Space to try four new colors alongside it. Check whether your text is readable against the background, then export the palette as CSS.
+
+What’s new in Palette Pilot 3.0
+
+• A redesigned workspace puts Picker, Library, Create, Extract, Contrast and Export in the bottom bar. Switch between light and dark mode.
+• The popup moves out of the way on supported pages so you can sample the pixels underneath it. Screen picks go straight to Recent colors.
+• Smart color names give each shade a readable label, like Electric Rose. Click the name in Color details to copy it, or copy the exact HEX, RGB, HSL or OKLCH value.
+• The random palette generator creates five colors at a time. Lock your favorites, shuffle the rest or go back to the previous combination. Your latest draft and locks are saved.
+• The color editor shows the original and edited colors side by side. Adjust hue, saturation and brightness or type HEX, RGB or HSL values.
+• Hover over a swatch in Library or Export to see its HEX code. Click to copy it.
+
+Included for free
+
+Pick as many colors as you like. Turn on Quick Pick to copy the code automatically, revisit your last 12 colors and save one palette. Smart color names and the random generator are included. Check text and background contrast against WCAG AA and AAA thresholds, then export your colors as CSS or TXT.
+
+More tools with Palette Pilot Pro
+
+• Extract up to 10 colors from an image. Open, paste or drop a picture and drag the sample points to choose the exact shades you want. You can also collect CSS colors and variables from the active page.
+• Generate tints, shades, color harmonies, light and dark themes, and multi-stop linear, radial or angular gradients.
+• Save unlimited palettes, organize them in folders, mark favorites and drag to reorder colors. Back up and restore your library locally.
+• Compare color pairs in a contrast matrix and preview how a palette looks with different types of color blindness.
+• Keep the side panel open as you browse and use customizable keyboard shortcuts.
+• Name colors by their role, such as “background” or “accent”, and export the palette for your design or code.
+
+Try Pro for 14 days from Settings. No payment card is required and the trial ends automatically. A one-time lifetime license covers up to three active installations.
+
+Your palettes and color history are stored in your browser. Image analysis runs on your device. Page extraction runs only when you ask for it.

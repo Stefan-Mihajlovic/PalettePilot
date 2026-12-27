@@ -1,8 +1,9 @@
 {
     "manifest_version": 3,
-    "name": "Palette Pilot",
-    "description": "PalettePilot - The ONE color picker extension you didn't know you needed!",
-    "version": "2.2.0",
+    "name": "Palette Pilot: Color Picker & Palette Generator",
+    "short_name": "PalettePilot",
+    "description": "Pick colors from your screen, copy HEX, RGB, HSL or OKLCH values, generate palettes, check contrast and export CSS.",
+    "version": "3.0.0",
     "permissions": ["activeTab", "scripting", "sidePanel", "storage"],
     "host_permissions": ["https://tvm-licensing-api-prod.optiflowzoffice.workers.dev/*"],
     "background": {

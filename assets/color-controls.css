@@ -1,0 +1,170 @@
+.color-well {
+  border: 1px solid #8883;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  flex: none;
+}
+.compact-pick :is(.color-editor, .color-popup-backdrop),
+.compact-pick .color-editor::backdrop {
+  visibility: hidden;
+}
+.editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.color-editor .sv {
+  height: clamp(120px, 28dvh, 196px);
+  min-height: 0;
+}
+.editor-formats,
+.editor-fields,
+.editor-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.editor-formats {
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--soft);
+}
+.editor-formats button {
+  font-size: 12px;
+  color: var(--dim);
+  height: 30px;
+  border-radius: 8px;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.editor-formats button[aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 5px #0002;
+}
+.editor-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+.editor-preview {
+  width: 54px;
+  border-radius: 10px;
+  overflow: hidden;
+  justify-content: flex-end;
+  box-shadow: inset 0 0 0 1px #8882;
+}
+.editor-preview span {
+  width: 50%;
+  height: 100%;
+}
+.editor-fields {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+.editor-fields label {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--dim);
+  font-size: 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--soft);
+}
+.editor-fields input:is([type='text'], [type='number']) {
+  height: 40px;
+  padding: 0;
+  background: none;
+  border: none;
+  font-size: 14px;
+  font-weight: 700;
+  width: 100%;
+  text-align: center;
+  color: var(--text);
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+.editor-fields input[type='text'] {
+  text-align: left;
+  padding-left: 5px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.editor-fields input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.editor-fields label:focus-within {
+  border-color: var(--dim);
+}
+.editor-error:not(:empty) {
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.editor-actions {
+  margin-top: 18px;
+  gap: 10px;
+}
+.editor-actions button {
+  height: 42px;
+  border-radius: 11px;
+  font-size: 14px;
+}
+.editor-cancel {
+  background: var(--soft);
+}
+.editor-cancel:hover {
+  background: var(--hover);
+}
+
+/* A long palette needs more room for the label than a short one. */
+.strip-color {
+  position: relative;
+  flex: 1 1 0px;
+  min-width: 0;
+  overflow: hidden;
+  transition:
+    flex-basis 260ms cubic-bezier(0.2, 0.8, 0.25, 1),
+    transform 150ms;
+}
+.strip-color::after {
+  content: attr(data-color);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity 90ms ease-out,
+    transform 140ms ease-out;
+}
+.strip-color:hover,
+:not(:hover) > .strip-color:focus-visible {
+  flex-basis: max(24px, 78px - 100% / var(--swatch-count));
+}
+.strip-color:hover::after,
+:not(:hover) > .strip-color:focus-visible::after {
+  opacity: 0.85;
+  transform: translateY(0);
+  transition:
+    opacity 155ms ease-out 55ms,
+    transform 200ms ease-out 40ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip-color::after {
+    transition: none;
+  }
+}

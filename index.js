@@ -2,7 +2,7 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const PALETTE_PRODUCT = 'palette_pilot_pro';
 const API_URL = 'https://tvm-licensing-api-prod.optiflowzoffice.workers.dev';
-const PRO_URL = 'https://stefanmihajlovic.com/palette-pilot/#pro';
+const PRO_URL = 'https://stefanmihajlovic.netlify.app/palette-pilot/#pro';
 const FREE_HISTORY_LIMIT = 12;
 const STATE_KEY = 'palettePilotWorkspaceV2';
 const THEME_KEY = 'palettePilotTheme';
@@ -28,8 +28,8 @@ try {
     const saved = JSON.parse(localStorage.getItem(STATE_KEY));
     if (saved && Array.isArray(saved.folders) && Array.isArray(saved.palettes)) state = {...defaultState(),...saved};
 } catch {}
-let pickedColors = [];
-try { pickedColors = (JSON.parse(localStorage.getItem('colors-list')) || []).filter(validHex).map(normalizeHex); } catch {}
+const HISTORY_KEY = 'colors-list';
+let pickedColors = readHistory();
 let quickPick = localStorage.getItem('quickPick') === 'true';
 let quickExportFormat = localStorage.getItem('palettePilotExportFormat') || 'txt';
 let theme = localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
@@ -53,6 +53,7 @@ let draggedGradientStopId = null;
 let gradientType = 'linear';
 let gradientAngle = 120;
 let gradientEditActive = false;
+let picker, sampler;
 let extractedColors = [];
 let extractedTokens = [];
 let generatorMode = 'shades';
@@ -70,23 +71,53 @@ const IS_MAC = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgentData?.platform||n
 function validHex(value){return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)}
 function normalizeHex(value){return value.toUpperCase()}
 function saveState(){localStorage.setItem(STATE_KEY,JSON.stringify(state))}
-function saveHistory(){localStorage.setItem('colors-list',JSON.stringify(pickedColors))}
-function acceptShortcutColor(color){if(!validHex(color))return;const normalized=normalizeHex(color);if(!pickedColors.includes(normalized))pickedColors.push(normalized);saveHistory();renderAll();showToast(`${normalized} saved from screen.`,true)}
-async function consumeShortcutColor(){const stored=await storageGet(SHORTCUT_COLOR_KEY),pending=stored[SHORTCUT_COLOR_KEY];if(!pending||!validHex(pending.color)||Date.now()-pending.createdAt>60000)return;await storageRemove(SHORTCUT_COLOR_KEY);acceptShortcutColor(pending.color)}
-function applyTheme(nextTheme=theme){theme=nextTheme==='light'?'light':'dark';document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const input=$('#theme-input');if(input)input.checked=theme==='light'}
+function readHistory(){
+    try {
+        return (JSON.parse(localStorage.getItem(HISTORY_KEY))||[]).filter(validHex).map(normalizeHex);
+    } catch {return []}
+}
+function saveHistory(){localStorage.setItem(HISTORY_KEY,JSON.stringify(pickedColors))}
+function rememberColors(colors){
+    // Another surface may have written to Recent since this window opened.
+    const history=new Set(readHistory());
+    for(const color of colors){
+        const hex=normalizeHex(color);
+        history.delete(hex);
+        history.add(hex);
+    }
+    pickedColors=[...history];
+    saveHistory();
+}
+function acceptScreenColors(colors){
+    rememberColors(colors);
+    const latest=pickedColors.at(-1);
+    picker.select(latest);
+    renderAll();
+    showToast(`${latest} saved from screen.`,true);
+}
+function isScreenPickKey(key){
+    // Also consume the single pending pick left by earlier versions.
+    return key===SHORTCUT_COLOR_KEY||key.startsWith(SHORTCUT_COLOR_KEY+':');
+}
+async function consumeScreenPicks(stored){
+    const pending=Object.entries(stored)
+        .filter(([key,pick])=>isScreenPickKey(key)&&validHex(pick?.color))
+        .sort(([,a],[,b])=>a.createdAt-b.createdAt);
+    if(!pending.length)return;
+    acceptScreenColors(pending.map(([,pick])=>pick.color));
+    // Acknowledge only the picks already written to history.
+    await storageRemove(pending.map(([key])=>key));
+}
+function applyTheme(nextTheme=theme){theme=nextTheme==='light'?'light':'dark';document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const input=$('#theme-input');if(input)input.checked=theme==='light';
+    const toggle=$('#theme-button');
+    toggle.title=theme==='light'?'Switch to dark mode':'Switch to light mode';
+    toggle.setAttribute('aria-label',toggle.title);
+}
 function uid(prefix){return `${prefix}-${crypto.randomUUID()}`}
-function hexRgb(hex){const n=parseInt(hex.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255]}
-function rgbHex(r,g,b){return `#${[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('')}`.toUpperCase()}
-function hexToRgb(hex){const [r,g,b]=hexRgb(hex);return `rgb(${r}, ${g}, ${b})`}
-function rgbToHslValues(r,g,b){r/=255;g/=255;b/=255;const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;let h=0;const l=(max+min)/2;const s=d===0?0:d/(1-Math.abs(2*l-1));if(d){if(max===r)h=60*(((g-b)/d)%6);else if(max===g)h=60*((b-r)/d+2);else h=60*((r-g)/d+4)}return[(h+360)%360,s*100,l*100]}
-function hexToHsl(hex){const [h,s,l]=rgbToHslValues(...hexRgb(hex));return `hsl(${Math.round(h)}, ${Math.round(s)}%, ${Math.round(l)}%)`}
-function hslToHex(h,s,l){s/=100;l/=100;const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;let p=[0,0,0];if(h<60)p=[c,x,0];else if(h<120)p=[x,c,0];else if(h<180)p=[0,c,x];else if(h<240)p=[0,x,c];else if(h<300)p=[x,0,c];else p=[c,0,x];return rgbHex(...p.map(v=>(v+m)*255))}
 function hexToOklch(hex){let [r,g,b]=hexRgb(hex).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});let l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);const L=.2104542553*l+.793617785*m-.0040720468*s,a=1.9779984951*l-2.428592205*m+.4505937099*s,bb=.0259040371*l+.7827717662*m-.808675766*s,C=Math.hypot(a,bb),h=(Math.atan2(bb,a)*180/Math.PI+360)%360;return `oklch(${(L*100).toFixed(1)}% ${C.toFixed(3)} ${h.toFixed(1)})`}
 function mix(a,b,amount){const A=hexRgb(a),B=hexRgb(b);return rgbHex(...A.map((v,i)=>v+(B[i]-v)*amount))}
-function luminance(hex){return hexRgb(hex).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)}
-function contrast(a,b){const x=luminance(a),y=luminance(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
-function bestText(hex){return contrast(hex,'#FFFFFF')>=contrast(hex,'#000000')?'#FFFFFF':'#000000'}
-function currentColors(){const palette=state.palettes.find(p=>p.id===state.activePaletteId);return palette?.colors?.length?palette.colors:(isProActive?pickedColors:pickedColors.slice(-FREE_HISTORY_LIMIT))}
+function recentColors(){return isProActive?pickedColors:pickedColors.slice(-FREE_HISTORY_LIMIT)}
+function currentColors(){const palette=paletteById(state.activePaletteId);return palette?.colors?.length?palette.colors:recentColors()}
 function paletteById(id){return state.palettes.find(p=>p.id===id)}
 function uniqueColors(colors){return [...new Set(colors.filter(validHex).map(normalizeHex))]}
 function paletteSnapshot(){return JSON.stringify({folders:state.folders,palettes:state.palettes,activePaletteId:state.activePaletteId})}
@@ -106,7 +137,11 @@ async function api(path,body){const response=await fetch(`${API_URL}${path}`,{me
 async function installationId(){return chrome.runtime.sendMessage({type:'palettePilotInstallationId'})}
 function licenseMessage(message='',success=false){$('#license-message').textContent=message;$('#license-message').classList.toggle('success',success)}
 function licenseButtons(disabled){licenseBusy=disabled;$('#start-trial').disabled=disabled||trialBusy;$('#cancel-trial').disabled=disabled||trialBusy;['#activate-pro','#get-pro','#purchase-details','#transfer-pro'].forEach(id=>$(id).disabled=disabled)}
-function applyProState(active,license=null,offline=false,plan='lifetime',expiresAt=0){isProActive=!!active;proPlan=active?plan:null;proValidUntil=active?expiresAt:0;$('#pro-badge').classList.toggle('hide',!active);$('#pro-badge').textContent=proPlan==='trial'?'Trial':'Pro';$('#pro-inactive').classList.toggle('hide',active&&proPlan!=='trial');$('#pro-active').classList.toggle('hide',!active||proPlan==='trial');$('#pro-status').textContent=active?(proPlan==='trial'?'Trial':'Active'):'Free';$('#pro-status').classList.toggle('active',active);$('#history-limit').classList.toggle('hide',active);$$('.pro-feature').forEach(el=>el.classList.toggle('locked',!active));$$('[data-pro-format]').forEach(el=>{el.disabled=!active;el.classList.toggle('disabled',!active)});$$('.pro-only').forEach(el=>el.classList.toggle('disabled',!active));if(!active&&PRO_FORMATS.has(quickExportFormat))quickExportFormat='txt';if(active&&proPlan!=='trial'){$('#pro-summary').textContent=`Lifetime Pro${license?.lastFour?` •••• ${license.lastFour}`:''} is active on this installation.`;licenseMessage(offline?'Offline verification active. We will sync again when online.':'License verified.',true)}syncQuickExport();renderAll();renderTrial()}
+function applyProState(active,license=null,offline=false,plan='lifetime',expiresAt=0){isProActive=!!active;proPlan=active?plan:null;proValidUntil=active?expiresAt:0;$('#pro-badge').classList.toggle('hide',!active);$('#pro-badge').textContent=proPlan==='trial'?'Trial':'Pro';$('#pro-inactive').classList.toggle('hide',active&&proPlan!=='trial');$('#pro-active').classList.toggle('hide',!active||proPlan==='trial');$('#pro-status').textContent=active?(proPlan==='trial'?'Trial':'Active'):'Free';$('#pro-status').classList.toggle('active',active);$('#history-limit').classList.toggle('hide',active);$$('.pro-feature').forEach(el=>{
+    el.classList.toggle('locked',!active);
+    for(const child of el.children)child.inert=!active;
+    el.tabIndex=active?-1:0;
+});sampler?.display();$$('[data-pro-format]').forEach(el=>{el.disabled=!active;el.classList.toggle('disabled',!active)});$$('.pro-only').forEach(el=>el.classList.toggle('disabled',!active));if(active&&proPlan!=='trial'){$('#pro-summary').textContent=`Lifetime Pro${license?.lastFour?` •••• ${license.lastFour}`:''} is active on this installation.`;licenseMessage(offline?'Offline verification active. We will sync again when online.':'License verified.',true)}syncQuickExport();renderAll();renderTrial()}
 function hideProWelcome(){const welcome=$('#pro-welcome');if(welcome.classList.contains('hide')||welcome.classList.contains('is-leaving'))return;clearTimeout(proWelcomeTimer);welcome.classList.remove('is-visible');welcome.classList.add('is-leaving');setTimeout(()=>{welcome.classList.add('hide');welcome.classList.remove('is-leaving');const focusTarget=isProActive?$('#transfer-pro'):$('#activate-pro');if(focusTarget&&!focusTarget.closest('.hide'))focusTarget.focus()},320)}
 function showProWelcome(){const welcome=$('#pro-welcome');closeLicenseTransfer();clearTimeout(proWelcomeTimer);welcome.classList.remove('hide','is-leaving');void welcome.offsetWidth;welcome.classList.add('is-visible');proWelcomeTimer=setTimeout(hideProWelcome,7000);setTimeout(()=>{if(welcome.classList.contains('is-visible'))$('#dismiss-pro-welcome').focus()},620)}
 async function activateLicense(){if(licenseBusy||trialBusy)return;const key=$('#license-key-input').value.trim().toUpperCase();if(!/^PPL(?:-[A-Z0-9]{5}){5}$/.test(key)){licenseMessage('Enter a valid PPL license key.');return}licenseButtons(true);licenseMessage('Activating this installation…');try{const id=await installationId(),result=await api('/v1/license/activate',{licenseKey:key,installationId:id,extensionVersion:chrome.runtime.getManifest().version});if(!await verifyEntitlement(result.entitlement,id))throw new Error('Invalid entitlement.');await storageSet({[LICENSE_KEY]:key,[ENTITLEMENT_KEY]:result.entitlement,[LICENSE_META_KEY]:result.license});applyProState(true,result.license,false,'lifetime',result.entitlement.expiresAt);showProWelcome()}catch(error){licenseMessage(({license_not_found:'That license key could not be found.',activation_limit_reached:'This key is already active on three installations.'})[error.code]||error.message)}finally{licenseButtons(false)}}
@@ -226,24 +261,97 @@ async function cancelTrial(){
 }
 
 
-function switchView(name){$$('.workspace-view').forEach(v=>v.classList.toggle('active',v.dataset.view===name));$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.viewTarget===name));const settingsActive=name==='settings',settingsButton=$('#settings-button');settingsButton.classList.toggle('active',settingsActive);settingsButton.setAttribute('aria-pressed',String(settingsActive));if(name==='accessibility')renderAccessibility();if(name==='export')renderExport();if(name==='create')renderGenerator();if(settingsActive){void renderKeyboardShortcuts();if(!isProActive&&!trialState&&!IS_LOCAL_PREVIEW)void restoreTrial()}}
+function switchView(name){
+    dropdowns.close();
+    const views=$$('.workspace-view');
+    const previous=$('.workspace-view.active');
+    const next=views.find(view=>view.dataset.view===name);
+    if(!next)return;
+    if(previous!==next){
+        const settings=name==='settings'||previous?.dataset.view==='settings';
+        next.dataset.enter=settings?'vertical':views.indexOf(previous)<views.indexOf(next)?'right':'left';
+        previous?.classList.remove('active');
+        next.classList.add('active');
+    }
+    const nav=$('.workspace-nav');
+    $$('.nav-item').forEach((button,index)=>{
+        const active=button.dataset.viewTarget===name;
+        button.classList.toggle('active',active);
+        if(active){
+            button.setAttribute('aria-current','page');
+            nav.style.setProperty('--tab',index);
+        }else button.removeAttribute('aria-current');
+    });
+    const settingsActive=name==='settings',settingsButton=$('#settings-button');
+    settingsButton.classList.toggle('active',settingsActive);
+    settingsButton.setAttribute('aria-pressed',String(settingsActive));
+    if(name==='extract')sampler.display();
+    if(name==='accessibility')renderAccessibility();
+    if(name==='export')renderExport();
+    if(name==='create')renderGenerator();
+    if(settingsActive){
+        void renderKeyboardShortcuts();
+        if(!isProActive&&!trialState&&!IS_LOCAL_PREVIEW)void restoreTrial();
+    }
+}
 function requirePro(feature){checkAccessExpiry();if(isProActive)return true;switchView('settings');licenseMessage(`${feature} is included with Palette Pilot Pro.`);showToast(`${feature} is a Pro feature.`);return false}
-function renderStrip(container,colors){container.innerHTML='';container.classList.toggle('empty',!colors.length);if(!colors.length){container.innerHTML='<span>No colors saved yet.</span>';return}colors.forEach(color=>{const el=document.createElement('span');el.className='strip-color';el.style.background=color;el.dataset.color=color;el.title=color;el.addEventListener('click',()=>copy(color));container.append(el)})}
-function colorPopup(color){
-    $('.color-popup-backdrop')?.remove();
+function renderStrip(container,colors){
+    container.replaceChildren();
+    container.classList.toggle('empty',!colors.length);
+    container.style.setProperty('--swatch-count',colors.length);
+    if(!colors.length){
+        container.innerHTML='<span>No colors saved yet.</span>';
+        return;
+    }
+    colors.forEach(color=>{
+        const el=document.createElement('button');
+        el.type='button';
+        el.className='strip-color';
+        el.style.backgroundColor=color;
+        el.style.color=bestText(color);
+        el.dataset.color=color;
+        el.setAttribute('aria-label','Copy '+color);
+        el.addEventListener('click',()=>copy(color));
+        container.append(el);
+    });
+}
+function colorPopup(color,source,onEdit){
+    if($('.color-popup-backdrop'))return;
     let popupColor=color;
     const colorValues=()=>[['HEX',popupColor],['RGB',hexToRgb(popupColor)],['HSL',hexToHsl(popupColor)],['OKLCH',hexToOklch(popupColor)]],backdrop=document.createElement('div');
     const values=colorValues();
     backdrop.className='color-popup-backdrop';
-    backdrop.innerHTML=`<section class="color-popup" role="dialog" aria-modal="true" aria-labelledby="color-popup-title"><div class="popup-heading"><div><small>Selected color</small><h2 id="color-popup-title">Color details</h2></div><button class="popup-close" type="button" aria-label="Close color details"><svg><use href="#icon-close"></use></svg></button></div><label class="popup-swatch" style="background:${color}" title="Edit ${color}"><input class="popup-color-input" type="color" value="${color}" aria-label="Edit selected color"><span class="popup-color-code" style="color:${bestText(color)}">${color}</span><span class="popup-edit-label" style="color:${bestText(color)}">Edit color</span></label><div class="popup-values">${values.map(([label,value])=>`<button type="button" title="Copy ${label}"><small>${label}</small><strong>${value}</strong><span>Copy</span></button>`).join('')}</div><p class="popup-hint">Click the preview to edit, or choose any value to copy.</p></section>`;
-    let closeOnEscape;
-    const closePopup=()=>{backdrop.remove();document.removeEventListener('keydown',closeOnEscape)};
+    backdrop.innerHTML=`<section class="color-popup" role="dialog" aria-modal="true" aria-labelledby="color-popup-title"><div class="popup-heading"><div><small>Color details</small><h2 id="color-popup-title"><button type="button" class="popup-name" title="Copy color name"><span></span><svg aria-hidden="true"><use href="#Copy"></use></svg></button></h2></div><button class="popup-close" type="button" aria-label="Close color details"><svg><use href="#icon-close"></use></svg></button></div><button type="button" class="popup-swatch" aria-haspopup="dialog" data-color-editor="Edit color" style="background:${color}" title="Edit ${color}" value="${color}" aria-label="Edit selected color"><span class="popup-color-code" style="color:${bestText(color)}">${color}</span><span class="popup-edit-label" style="color:${bestText(color)}">Edit color</span></button><div class="popup-values">${values.map(([label,value])=>`<button type="button" title="Copy ${label}"><small>${label}</small><strong>${value}</strong><span>Copy</span></button>`).join('')}</div><p class="popup-hint">Click the preview to edit, or choose any value to copy.</p></section>`;
+    const name=$('.popup-name',backdrop);
+    const updateName=()=>{
+        const label=smartColorName(popupColor);
+        $('span',name).textContent=label;
+        name.setAttribute('aria-label','Copy name '+label);
+    };
+    updateName();
+    name.onclick=()=>copy(smartColorName(popupColor));
+    const shell=$('.app-shell');
+    const closePopup=async()=>{
+        if(backdrop.inert)return;
+        backdrop.inert=true;
+        document.removeEventListener('keydown',closeOnEscape);
+        try {
+            await animateColorPopup(backdrop,source,true);
+        } finally {
+            backdrop.remove();
+            shell.inert=false;
+            source?.focus({preventScroll:true});
+        }
+    };
     backdrop.querySelector('.popup-close').onclick=closePopup;
     backdrop.onclick=event=>{if(event.target===backdrop)closePopup()};
     const valueButtons=$$('.popup-values button',backdrop);
     valueButtons.forEach((button,index)=>button.onclick=()=>copy(colorValues()[index][1]));
-    $('.popup-color-input',backdrop).oninput=event=>{
+    $('.popup-swatch',backdrop).oninput=event=>{
         popupColor=normalizeHex(event.target.value);
+        updateName();
+        if(onEdit)onEdit(popupColor);
+        else picker.select(popupColor);
         const swatch=$('.popup-swatch',backdrop),code=$('.popup-color-code',backdrop),edit=$('.popup-edit-label',backdrop),textColor=bestText(popupColor),nextValues=colorValues();
         swatch.style.background=popupColor;
         code.textContent=popupColor;
@@ -252,22 +360,58 @@ function colorPopup(color){
         swatch.title=`Edit ${popupColor}`;
         valueButtons.forEach((button,index)=>$('strong',button).textContent=nextValues[index][1]);
     };
-    closeOnEscape=event=>{if(event.key==='Escape')closePopup()};
+    const closeOnEscape=event=>{if(event.key==='Escape')closePopup()};
     document.addEventListener('keydown',closeOnEscape);
     document.body.append(backdrop);
-    backdrop.querySelector('.popup-close').focus();
+    shell.inert=true;
+    backdrop.querySelector('.popup-close').focus({preventScroll:true});
+    void animateColorPopup(backdrop,source);
 }
-function renderHistory(){const colors=isProActive?pickedColors:pickedColors.slice(-FREE_HISTORY_LIMIT),list=$('#recent-colors');$('#empty-history').classList.toggle('hide',colors.length>0);list.innerHTML='';colors.slice().reverse().forEach(color=>{const li=document.createElement('li');li.className='swatch-card';li.innerHTML=`<i class="swatch-dot" style="background:${color}"></i><strong>${color}</strong>`;li.onclick=()=>colorPopup(color);list.append(li)});const active=paletteById(state.activePaletteId)||state.palettes[0];$('#home-palette-name').textContent=active?.name||'My Palette';renderStrip($('#home-palette-strip'),active?.colors||[])}
+function renderHistory(){
+    const colors=recentColors(),list=$('#recent-colors');
+    $('#empty-history').classList.toggle('hide',colors.length>0);
+    list.classList.toggle('hide',!colors.length);
+    list.innerHTML=colors.slice().reverse().map(c=>
+        `<button class="swatch" style="--color:${c}" data-color="${c}" title="${smartColorName(c)} · ${c}" aria-label="Color details for ${c}"></button>`
+    ).join('');
+}
 function renderFolderOptions(){const current=$('#folder-filter').value||'all',options=state.folders.map(f=>`<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');$('#folder-filter').innerHTML=`<option value="all">All folders</option><option value="favorites">★ Favorites</option>${options}`;if([...$('#folder-filter').options].some(o=>o.value===current))$('#folder-filter').value=current;$('#palette-folder').innerHTML=options}
 function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
-function renderLibrary(){renderFolderOptions();const filter=$('#folder-filter').value||'all',palettes=state.palettes.filter(p=>filter==='all'||filter==='favorites'&&p.favorite||p.folderId===filter),root=$('#palette-library');updatePaletteHistoryControls();if(!palettes.length){root.innerHTML=`<div class="library-empty">${filter==='favorites'?'No favorite palettes yet. Star one to keep it close.':'No palettes here yet. Save recent colors or create a new palette.'}</div>`;return}root.innerHTML=palettes.map(p=>`<article class="palette-card${p.favorite?' favorite':''}" data-id="${p.id}" draggable="${isProActive}"><div class="palette-card-head"><div class="palette-card-title"><button class="favorite-button" data-action="favorite" type="button" aria-label="${p.favorite?'Remove from':'Add to'} favorites" aria-pressed="${!!p.favorite}" title="${p.favorite?'Remove from':'Add to'} favorites">${p.favorite?'★':'☆'}</button><div><h3>${escapeHtml(p.name)}</h3><small>${escapeHtml(state.folders.find(f=>f.id===p.folderId)?.name||'My Palettes')} · ${p.colors.length} colors</small></div></div><div class="palette-card-actions"><button data-action="load" type="button">Use</button><button data-action="edit" type="button">Edit</button><button data-action="delete" type="button">Delete</button><span class="drag-handle" aria-hidden="true" title="Drag to reorder">⋮⋮</span></div></div><div class="palette-mini-strip">${p.colors.map(c=>`<span style="background:${c}" title="${c}"></span>`).join('')}</div></article>`).join('')}
+function renderLibrary(){
+    renderFolderOptions();
+    const filter=$('#folder-filter').value||'all',
+        palettes=state.palettes.filter(p=>filter==='all'||filter==='favorites'&&p.favorite||p.folderId===filter),
+        root=$('#palette-library');
+    updatePaletteHistoryControls();
+    if(!palettes.length){root.innerHTML=`<div class="library-empty">${filter==='favorites'?'No favorite palettes yet. Star one to keep it close.':'No palettes here yet. Save recent colors or create a new palette.'}</div>`;return}
+    root.innerHTML=palettes.map(p=>`<article class="palette-card${p.favorite?' favorite':''}" data-id="${p.id}" draggable="${isProActive}"><div class="palette-card-head"><div class="palette-card-title"><button class="favorite-button" data-action="favorite" type="button" aria-label="${p.favorite?'Remove from':'Add to'} favorites" aria-pressed="${!!p.favorite}" title="${p.favorite?'Remove from':'Add to'} favorites">${p.favorite?'★':'☆'}</button><div><h3>${escapeHtml(p.name)}</h3><small>${escapeHtml(state.folders.find(f=>f.id===p.folderId)?.name||'My Palettes')} · ${p.colors.length} colors</small></div></div><div class="palette-card-actions"><button data-action="load" type="button">Use</button><button data-action="edit" type="button">Edit</button><button data-action="delete" type="button">Delete</button><span class="drag-handle" aria-hidden="true" title="Drag to reorder">⋮⋮</span></div></div><div class="palette-mini-strip"></div></article>`).join('');
+    $$('.palette-mini-strip',root).forEach((strip,index)=>renderStrip(strip,palettes[index].colors));
+}
 function paletteEditorColors(){return uniqueColors($('#palette-colors').value.split(/[\s,]+/))}
 function renderPaletteEditorColors(colors=paletteEditorColors()){$('#palette-colors').value=colors.join(', ');$('#palette-color-chips').innerHTML=colors.length?colors.map((color,index)=>`<button class="palette-color-chip" data-color-index="${index}" draggable="true" type="button" style="--chip-color:${color}" title="Drag to reorder · Click to remove ${color}" aria-label="Remove ${color}"><span>×</span></button>`).join(''):'<small class="palette-colors-empty">Add your first color</small>'}
 function reorderPalette(draggedId,targetId){if(!isProActive||!draggedId||draggedId===targetId)return;const from=state.palettes.findIndex(p=>p.id===draggedId),to=state.palettes.findIndex(p=>p.id===targetId);if(from<0||to<0)return;rememberPaletteState();const [palette]=state.palettes.splice(from,1);state.palettes.splice(to,0,palette);saveState();renderAll();showToast('Palette order updated.',true)}
 function reorderEditorColor(from,to){const colors=paletteEditorColors();if(from===null||from===to||!colors[from]||!colors[to])return;const [color]=colors.splice(from,1);colors.splice(to,0,color);renderPaletteEditorColors(colors)}
-function openPaletteEditor(palette=null){if(!palette&&state.palettes.length&&!isProActive){requirePro('Unlimited named palettes');return}$('#palette-editor').classList.remove('hide');$('#palette-id').value=palette?.id||'';$('#palette-name').value=palette?.name||'';renderPaletteEditorColors(palette?.colors||currentColors());$('#palette-folder').value=palette?.folderId||state.folders[0].id;$('#palette-name').focus()}
+function openPaletteEditor(palette=null,draft=null){
+    if(!palette&&state.palettes.length&&!isProActive){
+        requirePro('Unlimited named palettes');
+        return;
+    }
+    if(draft){
+        switchView('library');
+        $('#folder-filter').value='all';
+        renderLibrary();
+    }
+    $('#palette-editor').classList.remove('hide');
+    $('#palette-id').value=palette?.id||'';
+    $('#palette-name').value=palette?.name||draft?.name||'';
+    renderPaletteEditorColors(palette?.colors||draft?.colors||currentColors());
+    $('#palette-folder').value=palette?.folderId||state.folders[0].id;
+    dropdowns.sync($('#palette-folder'));
+    $('#palette-name').focus();
+    if(draft)$('#palette-name').select();
+}
 function savePaletteFromEditor(event){event.preventDefault();const id=$('#palette-id').value,name=$('#palette-name').value.trim(),colors=uniqueColors($('#palette-colors').value.split(/[\s,]+/));if(!name||!colors.length){showToast('Add a palette name and at least one HEX color.');return}rememberPaletteState();if(id){const p=paletteById(id);Object.assign(p,{name,colors,folderId:$('#palette-folder').value})}else{const p={id:uid('palette'),name,colors,folderId:$('#palette-folder').value,favorite:false};state.palettes.push(p);state.activePaletteId=p.id}saveState();$('#palette-editor').classList.add('hide');renderAll();showToast('Palette saved.',true)}
-function saveRecentAsPalette(){const colors=isProActive?pickedColors:pickedColors.slice(-FREE_HISTORY_LIMIT);if(!colors.length){showToast('Pick some colors first.');return}rememberPaletteState();let palette=paletteById(state.activePaletteId)||state.palettes[0];if(!palette){palette={id:uid('palette'),name:'My Palette',folderId:state.folders[0].id,colors:[...colors],favorite:false};state.palettes.push(palette);state.activePaletteId=palette.id}else palette.colors=uniqueColors([...palette.colors,...colors]);saveState();renderAll();showToast('Recent colors saved.',true)}
+function saveRecentAsPalette(){const colors=recentColors();if(!colors.length){showToast('Pick some colors first.');return}rememberPaletteState();let palette=paletteById(state.activePaletteId)||state.palettes[0];if(!palette){palette={id:uid('palette'),name:'My Palette',folderId:state.folders[0].id,colors:[...colors],favorite:false};state.palettes.push(palette);state.activePaletteId=palette.id}else palette.colors=uniqueColors([...palette.colors,...colors]);saveState();renderAll();showToast('Recent colors saved.',true)}
 function startFolderEditor(){if(!requirePro('Unlimited folders'))return;if($('.folder-editor'))return;const form=document.createElement('form');form.className='folder-editor compact-form content-card';form.innerHTML='<label>Folder name<input type="text" maxlength="40" placeholder="Brand projects" required></label><div class="form-actions"><button class="small-button" type="submit">Save folder</button><button class="outline-button" type="button">Cancel</button></div>';form.onsubmit=e=>{e.preventDefault();const name=$('input',form).value.trim();if(name){rememberPaletteState();state.folders.push({id:uid('folder'),name});saveState();form.remove();renderLibrary()}};$('.outline-button',form).onclick=()=>form.remove();$('.folder-toolbar').after(form);$('input',form).focus()}
 
 function shades(base){const list=[];for(let i=5;i>=1;i--)list.push(mix(base,'#FFFFFF',i/6));list.push(base);for(let i=1;i<=5;i++)list.push(mix(base,'#000000',i/6));return uniqueColors(list)}
@@ -290,27 +434,34 @@ function gradientColorAt(position){const stops=orderedGradientStops();if(positio
 function renderGradientControls(){
     const stops=orderedGradientStops(),selected=selectedGradientStop();
     $('#gradient-type').value=gradientType;
+    dropdowns.sync($('#gradient-type'));
     $('#gradient-angle').value=gradientAngle;
     $('#gradient-angle-number').value=gradientAngle;
     $('#gradient-angle-control').classList.toggle('is-muted',gradientType==='radial');
     $('#gradient-track').style.background=`linear-gradient(90deg, ${gradientStopList()})`;
     $('#gradient-stop-handles').innerHTML=stops.map(stop=>`<button class="gradient-stop-handle${stop.id===selected.id?' selected':''}" data-stop-id="${stop.id}" type="button" style="left:${stop.position}%;--stop-color:${stop.color}" aria-label="${stop.color} at ${stop.position}%" title="${stop.color} · ${stop.position}%"></button>`).join('');
-    $('#gradient-stop-color').value=selected.color;
+    setColorWell($('#gradient-stop-color'),selected.color);
     $('#gradient-stop-value').textContent=selected.color;
     $('#gradient-stop-position').value=selected.position;
     $('#remove-gradient-stop').disabled=gradientStops.length<=2;
 }
-function renderGenerator(){const base=normalizeHex($('#lab-color').value);$('#lab-color-value').textContent=base;$('#harmony-options').classList.toggle('hide',generatorMode!=='harmony');$('#gradient-options').classList.toggle('hide',generatorMode!=='gradient');$$('#generator-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.generator===generatorMode));const root=$('#generator-preview');if(generatorMode==='shades'){generatedColors=shades(base);$('#generator-title').textContent='Shades & Tints';root.innerHTML=`<div class="shade-grid">${generatedColors.map(c=>`<div class="shade" style="background:${c};color:${bestText(c)}"><span>${c}</span></div>`).join('')}</div>`}else if(generatorMode==='harmony'){generatedColors=harmonies(base,$('#harmony-type').value);$('#generator-title').textContent='Color Harmony';root.innerHTML=`<div class="large-swatches">${generatedColors.map(c=>`<div class="large-swatch" style="background:${c};color:${bestText(c)}"><span>${c}</span></div>`).join('')}</div>`}else if(generatorMode==='gradient'){renderGradientControls();generatedColors=uniqueColors(orderedGradientStops().map(stop=>stop.color));$('#generator-title').textContent='Gradient Builder';const css=gradientCss();root.innerHTML=`<div class="gradient-preview" style="background:${css}"><div class="gradient-code"><code>${escapeHtml(css)}</code><button data-copy-gradient type="button" aria-label="Copy gradient CSS"><svg><use href="#icon-copy"></use></svg><span>Copy</span></button></div></div>`}else{const light=themeColors(base),dark=themeColors(base,true);generatedColors=uniqueColors([...light,...dark]);$('#generator-title').textContent='Light & Dark Themes';root.innerHTML=`<div class="theme-pair">${[['Light',light],['Dark',dark]].map(([name,colors])=>`<div class="theme-card" style="background:${colors[0]};color:${colors[2]}"><h3>${name}</h3>${['Background','Surface','Text','Primary','Secondary','Accent'].map((n,i)=>`<div class="theme-token"><span>${n}</span><i style="background:${colors[i]}"></i></div>`).join('')}</div>`).join('')}</div>`}}
+function renderGenerator(){
+    $$('#generator-tabs button').forEach(button=>{
+        const active=button.dataset.generator===generatorMode;
+        button.classList.toggle('active',active);
+        button.setAttribute('aria-pressed',String(active));
+    });
+    showRandomPalette(generatorMode==='random');
+    if(generatorMode==='random')return;
+    const base=normalizeHex($('#lab-color').value);$('#lab-color-value').textContent=base;$('#harmony-options').classList.toggle('hide',generatorMode!=='harmony');$('#gradient-options').classList.toggle('hide',generatorMode!=='gradient');const root=$('#generator-preview');if(generatorMode==='shades'){generatedColors=shades(base);$('#generator-title').textContent='Shades & Tints';root.innerHTML=`<div class="shade-grid">${generatedColors.map(c=>`<button class="shade" style="background:${c};color:${bestText(c)}"><span>${c}</span></button>`).join('')}</div>`}else if(generatorMode==='harmony'){generatedColors=harmonies(base,$('#harmony-type').value);$('#generator-title').textContent='Color Harmony';root.innerHTML=`<div class="large-swatches">${generatedColors.map(c=>`<button class="large-swatch" style="background:${c};color:${bestText(c)}"><span>${c}</span></button>`).join('')}</div>`}else if(generatorMode==='gradient'){renderGradientControls();generatedColors=uniqueColors(orderedGradientStops().map(stop=>stop.color));$('#generator-title').textContent='Gradient Builder';const css=gradientCss();root.innerHTML=`<div class="gradient-preview" style="background:${css}"><div class="gradient-code"><code>${escapeHtml(css)}</code><button data-copy-gradient type="button" aria-label="Copy gradient CSS"><svg><use href="#icon-copy"></use></svg><span>Copy</span></button></div></div>`}else{const light=themeColors(base),dark=themeColors(base,true);generatedColors=uniqueColors([...light,...dark]);$('#generator-title').textContent='Light & Dark Themes';root.innerHTML=`<div class="theme-pair">${[['Light',light],['Dark',dark]].map(([name,colors])=>`<div class="theme-card" style="background:${colors[0]};color:${colors[2]}"><h3>${name}</h3>${['Background','Surface','Text','Primary','Secondary','Accent'].map((n,i)=>`<div class="theme-token"><span>${n}</span><i style="background:${colors[i]}"></i></div>`).join('')}</div>`).join('')}</div>`}}
 function addGenerated(){if(!requirePro('Color generation'))return;rememberPaletteState();let p=paletteById(state.activePaletteId)||state.palettes[0];if(!p){p={id:uid('palette'),name:'Generated Palette',folderId:state.folders[0].id,colors:[],favorite:false};state.palettes.push(p);state.activePaletteId=p.id}p.colors=uniqueColors([...p.colors,...generatedColors]);saveState();renderAll();showToast('Generated colors added.',true)}
 
 function pageColorExtractor(){const toHex=value=>{if(!value||value==='transparent'||/^rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/i.test(value))return null;const m=value.match(/rgba?\((\d+)[, ]+(\d+)[, ]+(\d+)/);return m?`#${[m[1],m[2],m[3]].map(n=>(+n).toString(16).padStart(2,'0')).join('')}`.toUpperCase():/^#[0-9a-f]{6}$/i.test(value)?value.toUpperCase():null},counts=new Map(),add=value=>{const hex=toHex(value);if(hex)counts.set(hex,(counts.get(hex)||0)+1)},elements=[...document.querySelectorAll('*')].slice(0,2500);for(const element of elements){const s=getComputedStyle(element);['color','backgroundColor','borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','outlineColor'].forEach(p=>add(s[p]))}const root=getComputedStyle(document.documentElement),tokens=[];for(let i=0;i<root.length;i++){const name=root[i];if(name.startsWith('--')){const value=root.getPropertyValue(name).trim(),hex=toHex(value);if(hex){tokens.push({name,value:hex});add(hex)}}}return{colors:[...counts].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([color])=>color),tokens:tokens.slice(0,30),title:document.title}}
-async function extractPage(){if(!requirePro('Page palette extraction'))return;try{showToast('Analyzing the current page…');const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.id||!/^https?:/.test(tab.url||''))throw new Error('Open Palette Pilot from the toolbar on the page you want to extract.');const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:pageColorExtractor});extractedColors=uniqueColors(result.colors);extractedTokens=result.tokens||[];renderExtraction(`Page · ${result.title}`)}catch(error){showToast(error.message||'Could not extract this page.')}}
-function extractImage(file){if(!requirePro('Image palette extraction'))return;if(!file||!file.type?.startsWith('image/')){showToast('Drop, paste or choose an image file.');return}const reader=new FileReader(),name=file.name||'Pasted image';reader.onerror=()=>showToast('Could not read that image.');reader.onload=()=>{const image=new Image();image.onerror=()=>showToast('That image could not be decoded.');image.onload=()=>{const size=128,scale=Math.min(size/image.width,size/image.height,1),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,canvas.width,canvas.height);const data=ctx.getImageData(0,0,canvas.width,canvas.height).data,bins=new Map();for(let i=0;i<data.length;i+=16){if(data[i+3]<160)continue;const key=[data[i],data[i+1],data[i+2]].map(v=>Math.min(255,Math.round(v/32)*32)).join(',');bins.set(key,(bins.get(key)||0)+1)}extractedColors=[...bins].sort((a,b)=>b[1]-a[1]).map(([key])=>rgbHex(...key.split(',').map(Number))).filter((c,i,a)=>a.slice(0,i).every(x=>Math.sqrt(hexRgb(x).reduce((s,v,j)=>s+(v-hexRgb(c)[j])**2,0))>42)).slice(0,10);extractedTokens=[];$('#image-preview').src=reader.result;renderExtraction(`Image · ${name}`,true)};image.src=reader.result};reader.readAsDataURL(file)}
+async function extractPage(){if(!requirePro('Page palette extraction'))return;const request=sampler.beginRequest();try{showToast('Analyzing the current page…');const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.id||!/^https?:/.test(tab.url||''))throw new Error('Open Palette Pilot from the toolbar on the page you want to extract.');const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:pageColorExtractor});if(!isProActive||!sampler.isCurrent(request))return;extractedColors=uniqueColors(result.colors);extractedTokens=result.tokens||[];sampler.showPage(`Page · ${result.title}`)}catch(error){showToast(error.message||'Could not extract this page.')}}
 function imageFromTransfer(transfer){const item=[...(transfer?.items||[])].find(entry=>entry.kind==='file'&&entry.type.startsWith('image/'));return item?.getAsFile()||[...(transfer?.files||[])].find(file=>file.type.startsWith('image/'))||null}
-function renderExtraction(source,showImage=false){$('#extraction-results-card').classList.remove('hide');$('#extraction-source').textContent=source;$('#image-preview-wrap').classList.toggle('hide',!showImage);$('#extracted-colors').innerHTML=extractedColors.map(c=>`<div class="large-swatch" style="background:${c};color:${bestText(c)}"><span>${c}</span></div>`).join('');$('#extracted-tokens').innerHTML=extractedTokens.map(t=>`<div class="token-row"><i class="token-dot" style="background:${t.value}"></i><code>${escapeHtml(t.name)}</code><span>${t.value}</span></div>`).join('');showToast(`${extractedColors.length} colors extracted.`,true)}
-function saveExtraction(){if(!extractedColors.length)return;const p={id:uid('palette'),name:'Extracted Palette',folderId:state.folders[0].id,colors:extractedColors,favorite:false};if(state.palettes.length&&!isProActive){requirePro('Unlimited named palettes');return}rememberPaletteState();state.palettes.push(p);state.activePaletteId=p.id;saveState();renderAll();showToast('Extracted palette saved.',true)}
+function saveExtraction(){if(!extractedColors.length||!requirePro('Palette extraction'))return;const p={id:uid('palette'),name:'Extracted Palette',folderId:state.folders[0].id,colors:uniqueColors(extractedColors),favorite:false};rememberPaletteState();state.palettes.push(p);state.activePaletteId=p.id;saveState();renderAll();showToast('Extracted palette saved.',true)}
 
-function renderBasicContrast(){let fg=normalizeHex($('#foreground-hex').value),bg=normalizeHex($('#background-hex').value);if(!validHex(fg))fg='#FFFFFF';if(!validHex(bg))bg='#5A042B';$('#foreground-color').value=fg;$('#background-color').value=bg;const ratio=contrast(fg,bg);$('#contrast-sample').style.cssText=`color:${fg};background:${bg}`;const checks=[['AA text',ratio>=4.5],['AA large',ratio>=3],['AAA text',ratio>=7],['AAA large',ratio>=4.5]];$('#contrast-score').innerHTML=`<div class="score-ratio"><strong>${ratio.toFixed(2)}:1</strong><small>contrast</small></div>${checks.map(([n,p])=>`<div class="score-badge ${p?'pass':'fail'}"><strong>${p?'Pass':'Fail'}</strong><small>${n}</small></div>`).join('')}`}
+function renderBasicContrast(){let fg=normalizeHex($('#foreground-hex').value),bg=normalizeHex($('#background-hex').value);if(!validHex(fg))fg='#FFFFFF';if(!validHex(bg))bg='#5A042B';setColorWell($('#foreground-color'),fg);setColorWell($('#background-color'),bg);const ratio=contrast(fg,bg);$('#contrast-sample').style.cssText=`color:${fg};background:${bg}`;const checks=[['AA text',ratio>=4.5],['AA large',ratio>=3],['AAA text',ratio>=7],['AAA large',ratio>=4.5]];$('#contrast-score').innerHTML=`<div class="score-ratio"><strong>${ratio.toFixed(2)}:1</strong><small>contrast</small></div>${checks.map(([n,p])=>`<div class="score-badge ${p?'pass':'fail'}"><strong>${p?'Pass':'Fail'}</strong><small>${n}</small></div>`).join('')}`}
 function simulate(hex,mode){const [r,g,b]=hexRgb(hex),mat={protanopia:[[.567,.433,0],[.558,.442,0],[0,.242,.758]],deuteranopia:[[.625,.375,0],[.7,.3,0],[0,.3,.7]],tritanopia:[[.95,.05,0],[0,.433,.567],[0,.475,.525]],achromatopsia:[[.299,.587,.114],[.299,.587,.114],[.299,.587,.114]]}[mode];return rgbHex(...mat.map(row=>row[0]*r+row[1]*g+row[2]*b))}
 function renderAccessibility(){renderBasicContrast();const colors=currentColors().slice(0,8),matrix=$('#contrast-matrix');if(!colors.length){matrix.innerHTML='<div class="empty-state">Save or pick colors to build a contrast matrix.</div>'}else matrix.innerHTML=colors.map(bg=>`<div class="matrix-row">${colors.map(fg=>{const ratio=contrast(fg,bg);return`<div class="matrix-cell" style="background:${bg};color:${fg}" title="${fg} on ${bg}: ${ratio.toFixed(2)}">${ratio.toFixed(1)}</div>`}).join('')}</div>`).join('');const mode=$('#vision-mode').value,source=colors.length?colors:['#FF006A','#5A042B','#FFFFFF'];$('#vision-preview').innerHTML=`<div class="vision-row"><small>Original</small><div class="vision-strip">${source.map(c=>`<span style="background:${c}"></span>`).join('')}</div></div><div class="vision-row"><small>${mode[0].toUpperCase()+mode.slice(1)}</small><div class="vision-strip">${source.map(c=>`<span style="background:${simulate(c,mode)}"></span>`).join('')}</div></div>`}
 
@@ -321,13 +472,43 @@ async function pngExport(name,colors){const canvas=document.createElement('canva
 function aseExport(colors){const blocks=colors.map((hex,i)=>{const name=`Color ${i+1}`,nameLen=name.length+1,len=2+nameLen*2+4+12+2,buf=new ArrayBuffer(6+len),v=new DataView(buf);v.setUint16(0,1);v.setUint32(2,len);v.setUint16(6,nameLen);[...name].forEach((c,j)=>v.setUint16(8+j*2,c.charCodeAt(0)));let o=8+(nameLen-1)*2;v.setUint16(o,0);o+=2;['R','G','B',' '].forEach((c,j)=>v.setUint8(o+j,c.charCodeAt(0)));o+=4;hexRgb(hex).forEach(n=>{v.setFloat32(o,n/255);o+=4});v.setUint16(o,2);return new Uint8Array(buf)}),total=12+blocks.reduce((s,b)=>s+b.length,0),out=new Uint8Array(total),v=new DataView(out.buffer);'ASEF'.split('').forEach((c,i)=>v.setUint8(i,c.charCodeAt(0)));v.setUint16(4,1);v.setUint16(6,0);v.setUint32(8,blocks.length);let o=12;blocks.forEach(b=>{out.set(b,o);o+=b.length});return new Blob([out],{type:'application/octet-stream'})}
 function pdfExport(name,colors){const safe=name.normalize('NFKD').replace(/[^\x20-\x7E]/g,'').replace(/[()\\]/g,' '),parts=['q','1 1 1 rg','0 0 612 792 re f','Q','BT /F1 24 Tf 40 742 Td ('+safe+') Tj ET'];const w=532/colors.length;colors.forEach((c,i)=>{const [r,g,b]=hexRgb(c).map(v=>(v/255).toFixed(3));parts.push(`${r} ${g} ${b} rg ${(40+i*w).toFixed(2)} 400 ${w.toFixed(2)} 280 re f`);parts.push(`0 0 0 rg BT /F1 10 Tf ${(45+i*w).toFixed(2)} 370 Td (${c}) Tj ET`)});const stream=parts.join('\n'),objects=[`1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj`,`2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj`,`3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >> endobj`,`4 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj`,`5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj`];let pdf='%PDF-1.4\n',offsets=[0];objects.forEach(o=>{offsets.push(pdf.length);pdf+=o+'\n'});const xref=pdf.length;pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n${offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n ').join('\n')}\ntrailer << /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;return new Blob([pdf],{type:'application/pdf'})}
 function download(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-async function exportPalette(format,sourceId=null){if(PRO_FORMATS.has(format)&&!requirePro(`${format.toUpperCase()} export`))return;const palette=sourceId?paletteById(sourceId):null,name=palette?.name||'Palette Pilot Colors',colors=palette?.colors||currentColors();if(!colors.length){showToast('Pick or save some colors first.');return}const slug=name.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'PalettePilot';let blob,ext;if(['txt','css','csv','scss','tailwind','json'].includes(format)){({blob,ext}=textExport(name,colors,format))}else if(format==='svg'){blob=svgExport(name,colors);ext='svg'}else if(format==='png'){blob=await pngExport(name,colors);ext='png'}else if(format==='ase'){blob=aseExport(colors);ext='ase'}else{blob=pdfExport(name,colors);ext='pdf'}download(blob,`${slug}.${ext}`);showToast(`${format.toUpperCase()} export ready.`,true)}
-function renderTokens(){const root=$('#semantic-tokens');root.innerHTML=TOKEN_NAMES.map(name=>`<label class="semantic-field"><input type="color" data-token="${name}" value="${state.semanticTokens[name]}"><span>${name}</span></label>`).join('');$$('[data-token]',root).forEach(input=>input.oninput=()=>{state.semanticTokens[input.dataset.token]=input.value.toUpperCase();saveState()})}
-function renderExport(){const select=$('#export-palette'),old=select.value;select.innerHTML=`<option value="">Recent colors</option>${state.palettes.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}`;if([...select.options].some(o=>o.value===old))select.value=old;const palette=paletteById(select.value),colors=palette?.colors||currentColors();renderStrip($('#export-preview'),colors);$('#export-color-count').textContent=`${colors.length} color${colors.length===1?'':'s'}`;renderTokens()}
-function autoTokens(){if(!requirePro('Semantic color tokens'))return;const colors=currentColors();if(!colors.length){showToast('Pick or save colors first.');return}const primary=colors[0],secondary=colors[1]||mix(primary,'#000',.25),accent=colors[2]||mix(primary,'#fff',.35);state.semanticTokens={...state.semanticTokens,primary,secondary,accent,background:mix(primary,'#000',.88),surface:mix(primary,'#000',.72),text:'#FFFFFF'};saveState();renderTokens();showToast('Semantic tokens mapped.',true)}
+async function exportPalette(format,sourceId=null){if(PRO_FORMATS.has(format)&&!requirePro(`${format.toUpperCase()} export`))return;const palette=sourceId?paletteById(sourceId):null,name=palette?.name||'Palette Pilot Colors',colors=palette?.colors||recentColors();if(!colors.length){showToast('Pick or save some colors first.');return}const slug=name.replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'PalettePilot';let blob,ext;if(['txt','css','csv','scss','tailwind','json'].includes(format)){({blob,ext}=textExport(name,colors,format))}else if(format==='svg'){blob=svgExport(name,colors);ext='svg'}else if(format==='png'){blob=await pngExport(name,colors);ext='png'}else if(format==='ase'){blob=aseExport(colors);ext='ase'}else{blob=pdfExport(name,colors);ext='pdf'}download(blob,`${slug}.${ext}`);showToast(`${format.toUpperCase()} export ready.`,true)}
+function renderTokens(){
+    const root=$('#semantic-tokens');
+    root.innerHTML=TOKEN_NAMES.map(name=>`<label class="semantic-field"><button type="button" class="color-well" aria-haspopup="dialog" data-color-editor="Edit ${name}" data-token="${name}" aria-label="Edit ${name} token"></button><span>${name}</span></label>`).join('');
+    $$('[data-token]',root).forEach(button=>{
+        const name=button.dataset.token;
+        const color=state.semanticTokens[name];
+        setColorWell(button,validHex(color)?color:defaultState().semanticTokens[name]);
+        button.oninput=()=>{
+            state.semanticTokens[name]=button.value;
+            saveState();
+        };
+    });
+}
+function renderExport(){
+    const select=$('#export-palette'),active=state.activePaletteId||'';
+    const selected=select.dataset.active===active?select.value:active;
+    select.dataset.active=active;
+    select.replaceChildren(new Option('Recent colors',''),...state.palettes.map(p=>new Option(p.name,p.id)));
+    if(paletteById(selected))select.value=selected;
+    const colors=paletteById(select.value)?.colors||recentColors();
+    renderStrip($('#export-preview'),colors);
+    $('#export-color-count').textContent=`${colors.length} color${colors.length===1?'':'s'}`;
+    renderTokens();
+}
+function autoTokens(){if(!requirePro('Semantic color tokens'))return;const colors=paletteById($('#export-palette').value)?.colors||recentColors();if(!colors.length){showToast('Pick or save colors first.');return}const primary=colors[0],secondary=colors[1]||mix(primary,'#000',.25),accent=colors[2]||mix(primary,'#fff',.35);state.semanticTokens={...state.semanticTokens,primary,secondary,accent,background:mix(primary,'#000',.88),surface:mix(primary,'#000',.72),text:'#FFFFFF'};saveState();renderTokens();showToast('Semantic tokens mapped.',true)}
 function renderAll(){renderHistory();renderLibrary();renderExport();renderAccessibility()}
 
-function configureSidePanelButton(){const button=$('#open-side-panel'),icon=$('use',button);if(!IS_SIDE_PANEL)return;button.classList.remove('pro-only','disabled');button.classList.add('side-panel-open');button.title='Close side-panel workspace';button.setAttribute('aria-label','Close side-panel workspace');icon.setAttribute('href','#icon-close')}
+function configureSidePanelButton(){
+    const button=$('#open-side-panel');
+    if(IS_SIDE_PANEL){
+        button.classList.remove('pro-only','disabled');
+        button.classList.add('side-panel-open');
+        button.title='Close side-panel workspace';
+        button.setAttribute('aria-label',button.title);
+    }
+}
 async function toggleSidePanel(){try{const win=await chrome.windows.getCurrent();if(IS_SIDE_PANEL){if(typeof chrome.sidePanel.close==='function')await chrome.sidePanel.close({windowId:win.id});else window.close();return}if(!requirePro('Side-panel workspace'))return;await chrome.sidePanel.open({windowId:win.id})}catch{showToast(IS_SIDE_PANEL?'Could not close the side panel.':'Pin Palette Pilot and try opening the side panel again.')}}
 
 const COMMAND_LABELS={'pick-color':'Pick a color','open-library':'Open Library','save-recent':'Save recent colors','open-export':'Open Export'};
@@ -365,12 +546,30 @@ async function consumePendingCommand(){
 function handleKeyboardShortcut(event){if(event.repeat||event.target.closest?.('input,select,textarea,[contenteditable="true"]')||!$('#pro-welcome').classList.contains('hide')||!$('#transfer-license-modal').classList.contains('hide')||$('.color-popup-backdrop'))return;const primary=IS_MAC?event.metaKey:event.ctrlKey,redo=primary&&(event.shiftKey&&event.code==='KeyZ'||!IS_MAC&&!event.shiftKey&&event.code==='KeyY'),undo=primary&&!event.shiftKey&&event.code==='KeyZ';if(!undo&&!redo)return;event.preventDefault();if(!requirePro('Keyboard shortcut access'))return;const gradientActive=generatorMode==='gradient'&&$('.workspace-view[data-view="create"]').classList.contains('active');if(redo)(gradientActive?redoGradientChange:redoPaletteChange)();else(gradientActive?undoGradientChange:undoPaletteChange)()}
 
 function bindEvents(){
-    $$('.nav-item').forEach(b=>b.onclick=()=>switchView(b.dataset.viewTarget));$$('[data-view-link]').forEach(b=>b.onclick=()=>switchView(b.dataset.viewLink));$('#settings-button').onclick=()=>switchView('settings');
-    $('#picker-btn').onclick=async()=>{document.body.classList.add('picking');try{if(!window.EyeDropper)throw new Error('EyeDropper is not available in this browser.');const {sRGBHex}=await new EyeDropper().open(),color=normalizeHex(sRGBHex);if(!pickedColors.includes(color)){pickedColors.push(color);saveHistory()}if(quickPick)copy(color);renderAll()}catch(error){if(error.message&&!/cancel/i.test(error.message))showToast(error.message)}finally{document.body.classList.remove('picking')}};
-    $('#clear-history').onclick=()=>{pickedColors=[];saveHistory();renderAll()};$('#save-history-palette').onclick=saveRecentAsPalette;$('#quick-export-btn').onclick=()=>exportPalette(quickExportFormat);
+    $$('.nav-item').forEach(b=>b.onclick=()=>switchView(b.dataset.viewTarget));$$('[data-view-link]').forEach(b=>b.onclick=()=>switchView(b.dataset.viewLink));let previousView='home';
+    $('#settings-button').onclick=()=>{
+        const current=$('.workspace-view.active').dataset.view;
+        if(current==='settings')switchView(previousView);
+        else{previousView=current;switchView('settings')}
+    };
+    $$('.pro-feature').forEach(el=>el.onkeydown=e=>{
+        if(!isProActive&&['Enter',' '].includes(e.key)){e.preventDefault();el.click()}
+    });
+
+    $('#picker-btn').onclick=pickScreenColor;
+    $('#clear-history').onclick=()=>{pickedColors=[];saveHistory();renderAll()};$('#save-history-palette').onclick=saveRecentAsPalette;$('#quick-export-btn').onclick=()=>exportPalette($('#quick-export-format').value);
     $('#new-palette').onclick=()=>openPaletteEditor();$('#cancel-palette').onclick=()=>$('#palette-editor').classList.add('hide');$('#palette-editor').onsubmit=savePaletteFromEditor;$('#palette-color-picker').onchange=e=>renderPaletteEditorColors(uniqueColors([...paletteEditorColors(),normalizeHex(e.target.value)]));const colorChips=$('#palette-color-chips');colorChips.onclick=e=>{const chip=e.target.closest('[data-color-index]');if(!chip)return;const colors=paletteEditorColors();colors.splice(Number(chip.dataset.colorIndex),1);renderPaletteEditorColors(colors)};colorChips.ondragstart=e=>{const chip=e.target.closest('[data-color-index]');if(!chip)return;draggedColorIndex=Number(chip.dataset.colorIndex);chip.classList.add('dragging');e.dataTransfer.effectAllowed='move'};colorChips.ondragover=e=>{if(e.target.closest('[data-color-index]')){e.preventDefault();e.dataTransfer.dropEffect='move'}};colorChips.ondrop=e=>{const chip=e.target.closest('[data-color-index]');if(!chip)return;e.preventDefault();reorderEditorColor(draggedColorIndex,Number(chip.dataset.colorIndex));draggedColorIndex=null};colorChips.ondragend=()=>{draggedColorIndex=null;$$('.palette-color-chip.dragging',colorChips).forEach(chip=>chip.classList.remove('dragging'))};$('#new-folder').onclick=startFolderEditor;$('#folder-filter').onchange=renderLibrary;$('#undo-palette').onclick=undoPaletteChange;$('#redo-palette').onclick=redoPaletteChange;
-    const paletteLibrary=$('#palette-library');paletteLibrary.onclick=e=>{const button=e.target.closest('button'),card=e.target.closest('.palette-card');if(!button||!card)return;const p=paletteById(card.dataset.id);if(button.dataset.action==='favorite'){rememberPaletteState();p.favorite=!p.favorite;saveState();renderLibrary();showToast(p.favorite?'Added to favorites.':'Removed from favorites.',true)}else if(button.dataset.action==='load'){state.activePaletteId=p.id;saveState();renderAll();switchView('home');showToast(`${p.name} is now active.`,true)}else if(button.dataset.action==='edit')openPaletteEditor(p);else if(button.dataset.action==='delete'){if(button.dataset.confirm){rememberPaletteState();state.palettes=state.palettes.filter(x=>x.id!==p.id);if(state.activePaletteId===p.id)state.activePaletteId=state.palettes[0]?.id||null;saveState();renderAll();showToast('Palette deleted.',true)}else{button.dataset.confirm='1';button.textContent='Confirm'}}};paletteLibrary.ondragstart=e=>{const card=e.target.closest('.palette-card');if(!card||!isProActive){e.preventDefault();return}draggedPaletteId=card.dataset.id;card.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',draggedPaletteId)};paletteLibrary.ondragover=e=>{const card=e.target.closest('.palette-card');if(card&&draggedPaletteId){e.preventDefault();e.dataTransfer.dropEffect='move';$$('.palette-card.drag-over',paletteLibrary).forEach(item=>item.classList.remove('drag-over'));card.classList.add('drag-over')}};paletteLibrary.ondrop=e=>{const card=e.target.closest('.palette-card');if(!card)return;e.preventDefault();reorderPalette(draggedPaletteId,card.dataset.id);draggedPaletteId=null};paletteLibrary.ondragend=()=>{draggedPaletteId=null;$$('.palette-card.dragging,.palette-card.drag-over',paletteLibrary).forEach(card=>card.classList.remove('dragging','drag-over'))};
-    $$('#generator-tabs button').forEach(b=>b.onclick=()=>{generatorMode=b.dataset.generator;renderGenerator()});$('#lab-color').onfocus=()=>{if(generatorMode==='gradient')beginGradientEdit()};$('#lab-color').onpointerdown=()=>{if(generatorMode==='gradient')beginGradientEdit()};$('#lab-color').onblur=endGradientEdit;$('#lab-color').oninput=e=>{if(generatorMode==='gradient'){const first=orderedGradientStops()[0];first.color=normalizeHex(e.target.value)}renderGenerator()};$('#harmony-type').onchange=renderGenerator;$('#gradient-type').onchange=e=>{rememberGradientState();gradientType=e.target.value;renderGenerator()};$('#add-generated').onclick=addGenerated;
+    const paletteLibrary=$('#palette-library');paletteLibrary.onclick=e=>{const button=e.target.closest('button'),card=e.target.closest('.palette-card');if(!button?.dataset.action||!card)return;const p=paletteById(card.dataset.id);if(button.dataset.action==='favorite'){rememberPaletteState();p.favorite=!p.favorite;saveState();renderLibrary();showToast(p.favorite?'Added to favorites.':'Removed from favorites.',true)}else if(button.dataset.action==='load'){state.activePaletteId=p.id;saveState();renderAll();switchView('home');showToast(`${p.name} is now active.`,true)}else if(button.dataset.action==='edit')openPaletteEditor(p);else if(button.dataset.action==='delete'){if(button.dataset.confirm){rememberPaletteState();state.palettes=state.palettes.filter(x=>x.id!==p.id);if(state.activePaletteId===p.id)state.activePaletteId=state.palettes[0]?.id||null;saveState();renderAll();showToast('Palette deleted.',true)}else{button.dataset.confirm='1';button.textContent='Confirm'}}};paletteLibrary.ondragstart=e=>{const card=e.target.closest('.palette-card');if(!card||!isProActive){e.preventDefault();return}draggedPaletteId=card.dataset.id;card.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',draggedPaletteId)};paletteLibrary.ondragover=e=>{const card=e.target.closest('.palette-card');if(card&&draggedPaletteId){e.preventDefault();e.dataTransfer.dropEffect='move';$$('.palette-card.drag-over',paletteLibrary).forEach(item=>item.classList.remove('drag-over'));card.classList.add('drag-over')}};paletteLibrary.ondrop=e=>{const card=e.target.closest('.palette-card');if(!card)return;e.preventDefault();reorderPalette(draggedPaletteId,card.dataset.id);draggedPaletteId=null};paletteLibrary.ondragend=()=>{draggedPaletteId=null;$$('.palette-card.dragging,.palette-card.drag-over',paletteLibrary).forEach(card=>card.classList.remove('dragging','drag-over'))};
+    $$('#generator-tabs button').forEach(b=>b.onclick=()=>{generatorMode=b.dataset.generator;renderGenerator()});
+    $('#lab-color').oninput=e=>{
+        if(generatorMode==='gradient'){
+            const first=orderedGradientStops()[0];
+            if(first.color!==e.target.value)rememberGradientState();
+            first.color=e.target.value;
+        }
+        renderGenerator();
+    };
+    $('#harmony-type').onchange=renderGenerator;$('#gradient-type').onchange=e=>{rememberGradientState();gradientType=e.target.value;renderGenerator()};$('#add-generated').onclick=addGenerated;
     const gradientTrack=$('#gradient-track'),gradientHandles=$('#gradient-stop-handles'),gradientAngleRange=$('#gradient-angle'),gradientAngleNumber=$('#gradient-angle-number'),setGradientAngle=value=>{gradientAngle=Math.max(0,Math.min(360,Number(value)||0));renderGenerator()},moveGradientStop=(id,clientX)=>{const stop=gradientStops.find(item=>item.id===id);if(!stop)return;const rect=gradientTrack.getBoundingClientRect();stop.position=Math.round(Math.max(0,Math.min(100,(clientX-rect.left)/rect.width*100)));renderGenerator()};
     [gradientAngleRange,gradientAngleNumber].forEach(input=>{input.onfocus=beginGradientEdit;input.onpointerdown=beginGradientEdit;input.onblur=endGradientEdit;input.onchange=endGradientEdit;input.oninput=e=>setGradientAngle(e.target.value)});
     gradientTrack.onclick=e=>{if(e.target.closest('.gradient-stop-handle'))return;if(gradientStops.length>=8){showToast('A gradient can have up to 8 stops.');return}rememberGradientState();const rect=gradientTrack.getBoundingClientRect(),position=Math.round(Math.max(0,Math.min(100,(e.clientX-rect.left)/rect.width*100))),stop={id:`gradient-stop-${++gradientStopSerial}`,color:gradientColorAt(position),position};gradientStops.push(stop);selectedGradientStopId=stop.id;renderGenerator();focusSelectedGradientStop()};
@@ -378,9 +577,21 @@ function bindEvents(){
     gradientHandles.onpointerdown=e=>{const handle=e.target.closest('.gradient-stop-handle');if(!handle)return;e.preventDefault();beginGradientEdit();draggedGradientStopId=handle.dataset.stopId;selectedGradientStopId=draggedGradientStopId;moveGradientStop(draggedGradientStopId,e.clientX)};
     gradientHandles.onkeydown=e=>{const handle=e.target.closest('.gradient-stop-handle');if(!handle)return;if(['Delete','Backspace'].includes(e.key)){e.preventDefault();removeGradientStop(handle.dataset.stopId);return}if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();rememberGradientState();const stop=gradientStops.find(item=>item.id===handle.dataset.stopId),step=e.shiftKey?10:1;stop.position=Math.max(0,Math.min(100,stop.position+(e.key==='ArrowRight'?step:-step)));selectedGradientStopId=stop.id;renderGenerator();focusSelectedGradientStop()};
     document.addEventListener('pointermove',e=>{if(draggedGradientStopId)moveGradientStop(draggedGradientStopId,e.clientX)});document.addEventListener('pointerup',()=>{if(draggedGradientStopId)endGradientEdit();draggedGradientStopId=null});
-    const stopColor=$('#gradient-stop-color'),stopPosition=$('#gradient-stop-position');[stopColor,stopPosition].forEach(input=>{input.onfocus=beginGradientEdit;input.onpointerdown=beginGradientEdit;input.onblur=endGradientEdit;input.onchange=endGradientEdit});stopColor.oninput=e=>{const stop=selectedGradientStop();stop.color=normalizeHex(e.target.value);renderGenerator()};stopPosition.oninput=e=>{if(e.target.value==='')return;const stop=selectedGradientStop();stop.position=Math.max(0,Math.min(100,Number(e.target.value)));renderGenerator()};$('#remove-gradient-stop').onclick=()=>removeGradientStop();$('#generator-preview').onclick=e=>{if(e.target.closest('[data-copy-gradient]'))void copy(gradientCss())};
-    $('#extract-page').onclick=extractPage;$('#image-input').onchange=e=>{if(e.target.files[0])extractImage(e.target.files[0]);e.target.value=''};const imageDropZone=$('#image-drop-zone');imageDropZone.ondragenter=imageDropZone.ondragover=e=>{e.preventDefault();if(isProActive)imageDropZone.classList.add('drag-active');e.dataTransfer.dropEffect='copy'};imageDropZone.ondragleave=e=>{if(!imageDropZone.contains(e.relatedTarget))imageDropZone.classList.remove('drag-active')};imageDropZone.ondrop=e=>{e.preventDefault();imageDropZone.classList.remove('drag-active');extractImage(imageFromTransfer(e.dataTransfer))};imageDropZone.onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();if(requirePro('Image palette extraction'))$('#image-input').click()};document.addEventListener('paste',e=>{if(!$('.workspace-view[data-view="extract"]').classList.contains('active')||e.target.closest?.('input,textarea,[contenteditable="true"]'))return;const file=imageFromTransfer(e.clipboardData);if(file){e.preventDefault();extractImage(file)}});$('#save-extraction').onclick=saveExtraction;
-    const syncContrast=(kind,value)=>{const input=$(`#${kind}-hex`);input.value=normalizeHex(value);renderAccessibility()};$('#foreground-color').oninput=e=>syncContrast('foreground',e.target.value);$('#background-color').oninput=e=>syncContrast('background',e.target.value);['foreground','background'].forEach(k=>{$(`#${k}-hex`).oninput=renderAccessibility});$('#swap-contrast').onclick=e=>{const button=e.currentTarget;if(button.classList.contains('is-swapping'))return;const foreground=$('#foreground-hex').value,background=$('#background-hex').value;button.classList.add('is-swapping');setTimeout(()=>{$('#foreground-hex').value=background;$('#background-hex').value=foreground;renderAccessibility()},230);setTimeout(()=>button.classList.remove('is-swapping'),520)};$('#vision-mode').onchange=renderAccessibility;
+    const stopColor=$('#gradient-stop-color'),stopPosition=$('#gradient-stop-position');
+    stopPosition.onfocus=stopPosition.onpointerdown=beginGradientEdit;
+    stopPosition.onblur=stopPosition.onchange=endGradientEdit;
+    stopColor.oninput=e=>{
+        const stop=selectedGradientStop();
+        if(stop.color===e.target.value)return;
+        rememberGradientState();
+        stop.color=e.target.value;
+        renderGenerator();
+    };
+    stopPosition.oninput=e=>{if(e.target.value==='')return;const stop=selectedGradientStop();stop.position=Math.max(0,Math.min(100,Number(e.target.value)));renderGenerator()};$('#remove-gradient-stop').onclick=()=>removeGradientStop();$('#generator-preview').onclick=e=>{if(e.target.closest('[data-copy-gradient]'))void copy(gradientCss());
+        const swatch=e.target.closest('.shade,.large-swatch');
+        if(swatch&&isProActive)colorPopup(swatch.textContent,swatch)};
+    $('#extract-page').onclick=extractPage;$('#image-input').onchange=e=>{if(e.target.files[0])sampler.extractImage(e.target.files[0]);e.target.value=''};const imageDropZone=$('#image-drop-zone');imageDropZone.ondragenter=imageDropZone.ondragover=e=>{e.preventDefault();if(isProActive)imageDropZone.classList.add('drag-active');e.dataTransfer.dropEffect='copy'};imageDropZone.ondragleave=e=>{if(!imageDropZone.contains(e.relatedTarget))imageDropZone.classList.remove('drag-active')};imageDropZone.ondrop=e=>{e.preventDefault();imageDropZone.classList.remove('drag-active');sampler.extractImage(imageFromTransfer(e.dataTransfer))};document.addEventListener('paste',e=>{if(!$('.workspace-view[data-view="extract"]').classList.contains('active')||e.target.closest?.('input,textarea,[contenteditable="true"]'))return;const file=imageFromTransfer(e.clipboardData);if(file){e.preventDefault();sampler.extractImage(file)}});$('#save-extraction').onclick=saveExtraction;
+    const syncContrast=(kind,value)=>{const input=$(`#${kind}-hex`);input.value=normalizeHex(value);renderAccessibility()};$('#foreground-color').oninput=e=>syncContrast('foreground',e.target.value);$('#background-color').oninput=e=>syncContrast('background',e.target.value);['foreground','background'].forEach(k=>{$(`#${k}-hex`).oninput=renderAccessibility});$('#swap-contrast').onclick=e=>{const button=e.currentTarget;if(button.classList.contains('is-swapping'))return;const foreground=$('#foreground-hex').value,background=$('#background-hex').value;button.classList.add('is-swapping');$('#foreground-hex').value=background;$('#background-hex').value=foreground;renderAccessibility();setTimeout(()=>button.classList.remove('is-swapping'),520)};$('#vision-mode').onchange=renderAccessibility;
     $('#export-palette').onchange=renderExport;$$('#export-formats button').forEach(b=>b.onclick=()=>exportPalette(b.dataset.format,$('#export-palette').value||null));$('#auto-tokens').onclick=autoTokens;
     $('#theme-input').checked=theme==='light';$('#theme-input').onchange=e=>{applyTheme(e.target.checked?'light':'dark');localStorage.setItem(THEME_KEY,theme)};$('#quickpick-input').checked=quickPick;$('#quickpick-input').onchange=e=>{quickPick=e.target.checked;localStorage.setItem('quickPick',quickPick);void storageSet({[QUICK_PICK_KEY]:quickPick})};$('#quick-export-format').onchange=e=>{if(PRO_FORMATS.has(e.target.value)&&!requirePro(`${e.target.value.toUpperCase()} export`))return;quickExportFormat=e.target.value;localStorage.setItem('palettePilotExportFormat',quickExportFormat);syncQuickExport()};$('#remap-shortcuts').onclick=openShortcutSettings;
     $('#backup-data').onclick=()=>{if(!requirePro('Local backup'))return;download(new Blob([JSON.stringify({version:2,workspace:state,history:pickedColors,quickPick,quickExportFormat,theme},null,2)],{type:'application/json'}),`PalettePilot-Backup-${new Date().toISOString().slice(0,10)}.json`)};$('#import-data').onchange=e=>importBackup(e.target.files[0]);
@@ -388,23 +599,54 @@ function bindEvents(){
     $('#start-trial').onclick=startTrial;$('#cancel-trial').onclick=cancelTrial;$('#activate-pro').onclick=activateLicense;$('#license-key-input').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g,'');licenseMessage()};$('#license-key-input').onkeydown=e=>{if(e.key==='Enter')activateLicense()};$('#get-pro').onclick=()=>chrome.tabs.create({url:PRO_URL});$('#purchase-details').onclick=async()=>{try{const stored=await storageGet(LICENSE_KEY),result=await api('/v1/billing/portal',{licenseKey:stored[LICENSE_KEY]});chrome.tabs.create({url:result.url})}catch(error){licenseMessage(error.message)}};$('#transfer-pro').onclick=openLicenseTransfer;$('#copy-transfer-license').onclick=copyTransferLicense;$('#confirm-transfer').onclick=confirmLicenseTransfer;$('#close-transfer').onclick=closeLicenseTransfer;$('#cancel-transfer').onclick=closeLicenseTransfer;$('#transfer-license-modal').onclick=e=>{if(e.target===$('#transfer-license-modal'))closeLicenseTransfer()};$('#dismiss-pro-welcome').onclick=hideProWelcome;$('#pro-welcome').onclick=e=>{if(e.target===$('#pro-welcome'))hideProWelcome()};document.addEventListener('keydown',handleKeyboardShortcut);document.addEventListener('keydown',e=>{const welcome=$('#pro-welcome');if(!welcome.classList.contains('hide')){if(e.key==='Escape')hideProWelcome();if(e.key==='Tab'){e.preventDefault();$('#dismiss-pro-welcome').focus()}return}if(e.key==='Escape')closeLicenseTransfer()});
     $('#open-side-panel').onclick=toggleSidePanel;
 }
-function syncQuickExport(){if(!isProActive&&PRO_FORMATS.has(quickExportFormat))quickExportFormat='txt';$('#quick-export-format').value=quickExportFormat;$('#quick-export-label').textContent=`Export as ${quickExportFormat.toUpperCase()}`;localStorage.setItem('palettePilotExportFormat',quickExportFormat)}
-function importBackup(file){if(!file||!requirePro('Local backup and import'))return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(reader.result);if(!data.workspace||!Array.isArray(data.workspace.palettes)||!Array.isArray(data.workspace.folders))throw new Error();const folders=data.workspace.folders.filter(f=>typeof f.id==='string'&&typeof f.name==='string').map(f=>({id:f.id,name:f.name.slice(0,40)}));if(!folders.length)folders.push({id:'default',name:'My Palettes'});const palettes=data.workspace.palettes.filter(p=>typeof p.id==='string'&&typeof p.name==='string'&&Array.isArray(p.colors)).map(p=>({id:p.id,name:p.name.slice(0,48),folderId:folders.some(f=>f.id===p.folderId)?p.folderId:folders[0].id,colors:uniqueColors(p.colors),favorite:!!p.favorite}));state={...defaultState(),...data.workspace,folders,palettes,semanticTokens:{...defaultState().semanticTokens,...data.workspace.semanticTokens}};pickedColors=uniqueColors(data.history||[]);quickPick=!!data.quickPick;quickExportFormat=data.quickExportFormat||'txt';theme=data.theme==='light'?'light':data.theme==='dark'?'dark':theme;saveState();saveHistory();localStorage.setItem(THEME_KEY,theme);applyTheme();renderAll();syncQuickExport();showToast('Backup imported.',true)}catch{showToast('That is not a valid Palette Pilot backup.')}};reader.readAsText(file)}
+function syncQuickExport(){
+    // License validation is asynchronous. Never replace a saved Pro preference while access is loading.
+    const format=!isProActive&&PRO_FORMATS.has(quickExportFormat)?'txt':quickExportFormat;
+    $('#quick-export-format').value=format;
+    dropdowns.sync($('#quick-export-format'));
+    const label='Export as '+format.toUpperCase();
+    $('#quick-export-btn').title=$('#quick-export-label').textContent=label;
+}
+function importBackup(file){if(!file||!requirePro('Local backup and import'))return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(reader.result);if(!data.workspace||!Array.isArray(data.workspace.palettes)||!Array.isArray(data.workspace.folders))throw new Error();const folders=data.workspace.folders.filter(f=>typeof f.id==='string'&&typeof f.name==='string').map(f=>({id:f.id,name:f.name.slice(0,40)}));if(!folders.length)folders.push({id:'default',name:'My Palettes'});const palettes=data.workspace.palettes.filter(p=>typeof p.id==='string'&&typeof p.name==='string'&&Array.isArray(p.colors)).map(p=>({id:p.id,name:p.name.slice(0,48),folderId:folders.some(f=>f.id===p.folderId)?p.folderId:folders[0].id,colors:uniqueColors(p.colors),favorite:!!p.favorite}));state={...defaultState(),...data.workspace,folders,palettes,semanticTokens:{...defaultState().semanticTokens,...data.workspace.semanticTokens}};pickedColors=uniqueColors(data.history||[]);quickPick=!!data.quickPick;quickExportFormat=['txt','css','csv','scss','tailwind','json'].includes(data.quickExportFormat)?data.quickExportFormat:'txt';
+    localStorage.setItem('palettePilotExportFormat',quickExportFormat);
+    localStorage.setItem('quickPick',quickPick);
+    $('#quickpick-input').checked=quickPick;
+    void storageSet({[QUICK_PICK_KEY]:quickPick});
+    picker.select(pickedColors.at(-1)||'#E73782');
+    theme=data.theme==='light'?'light':data.theme==='dark'?'dark':theme;saveState();saveHistory();localStorage.setItem(THEME_KEY,theme);applyTheme();renderAll();syncQuickExport();showToast('Backup imported.',true)}catch{showToast('That is not a valid Palette Pilot backup.')}};reader.readAsText(file)}
 
 applyTheme();
-window.addEventListener('storage',event=>{if(event.key===THEME_KEY)applyTheme(event.newValue)});
+setupWorkspace();
+bindColorEditors(document);
+const showRandomPalette=setupRandomPalette();
+document.documentElement.classList.toggle('side-panel',IS_SIDE_PANEL);
+picker=setupColorPicker(pickedColors.at(-1)||'#E73782');
+sampler=setupSampler();
+dropdowns.init();
+window.addEventListener('storage',event=>{
+    if(event.key===THEME_KEY)applyTheme(event.newValue);
+    if(event.key===HISTORY_KEY){
+        pickedColors=readHistory();
+        renderHistory();
+        if($('.workspace-view.active').dataset.view==='export')renderExport();
+        if($('.workspace-view.active').dataset.view==='accessibility')renderAccessibility();
+    }
+});
 window.addEventListener('focus',()=>{checkAccessExpiry();void renderKeyboardShortcuts()});
 document.addEventListener('visibilitychange',checkAccessExpiry);
 setInterval(()=>{checkAccessExpiry();if(proPlan==='trial')renderTrial()},1000);
-if(globalThis.chrome?.storage?.onChanged)chrome.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||IS_LOCAL_PREVIEW)return;if(changes[TRIAL_KEY])trialRevision++;if([TRIAL_KEY,ENTITLEMENT_KEY,INSTALLATION_ID_KEY].some(key=>changes[key]))void syncStoredAccess()});
-if(globalThis.chrome?.runtime?.onMessage)chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{if(message?.type==='palettePilotCommandReady'){licenseReadyPromise.then(consumePendingCommand).then(()=>sendResponse({handled:true}));return true}if(message?.type==='palettePilotShortcutColorReady'){acceptShortcutColor(message.color);void storageRemove(SHORTCUT_COLOR_KEY)}});
+if(globalThis.chrome?.storage?.onChanged)chrome.storage.onChanged.addListener((changes,area)=>{if(area!=='local'||IS_LOCAL_PREVIEW)return;
+    const picks=Object.entries(changes).filter(([key,change])=>isScreenPickKey(key)&&change.newValue);
+    if(picks.length)void consumeScreenPicks(Object.fromEntries(picks.map(([key,change])=>[key,change.newValue])));
+    if(changes[TRIAL_KEY])trialRevision++;if([TRIAL_KEY,ENTITLEMENT_KEY,INSTALLATION_ID_KEY].some(key=>changes[key]))void syncStoredAccess()});
+if(globalThis.chrome?.runtime?.onMessage)chrome.runtime.onMessage.addListener((message,_sender,sendResponse)=>{if(message?.type==='palettePilotCommandReady'){licenseReadyPromise.then(consumePendingCommand).then(()=>sendResponse({handled:true}));return true}});
 configureSidePanelButton();
 void renderKeyboardShortcuts();
 bindEvents();
 void storageSet({[QUICK_PICK_KEY]:quickPick});
 renderGenerator();
 renderAll();
-void consumeShortcutColor();
+void storageGet(null).then(consumeScreenPicks);
 syncQuickExport();
 licenseReadyPromise=IS_LOCAL_PREVIEW?(applyProState(true),Promise.resolve()):validateLicense();
 void licenseReadyPromise.then(consumePendingCommand);

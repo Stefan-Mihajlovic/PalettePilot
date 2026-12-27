@@ -5,70 +5,149 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PalettePilot</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="assets/color-controls.css">
+    <script src="assets/color-controls.js" defer></script>
+    <script src="assets/dropdowns.js" defer></script>
     <script src="licensing.js" defer></script>
+    <script src="assets/landscape.js" defer></script>
+    <script src="assets/palette-tools.js" defer></script>
+    <script src="assets/workspace.js" defer></script>
     <script src="index.js" defer></script>
+    <link rel="stylesheet" href="assets/dropdowns.css">
 </head>
 <body>
     <svg class="svg-sprite" aria-hidden="true">
-        <symbol id="icon-home" viewBox="0 0 24 24"><path d="M3 10.8 12 3l9 7.8"/><path d="M5.5 9.5v10h13v-10"/><path d="M9.5 19.5v-6h5v6"/></symbol>
-        <symbol id="icon-library" viewBox="0 0 24 24"><path d="M3 7.5h6l2 2h10v10H3z"/><path d="M5 4.5h5l2 2h7"/></symbol>
-        <symbol id="icon-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2z"/><path d="m18.5 14 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/><path d="m5 14 .6 1.9 1.9.6-1.9.6L5 19l-.6-1.9-1.9-.6 1.9-.6z"/></symbol>
-        <symbol id="icon-extract" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/><circle cx="12" cy="12" r="4"/><path d="m14.8 14.8 2.2 2.2"/></symbol>
-        <symbol id="icon-access" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></symbol>
-        <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M4 20h16"/></symbol>
-        <symbol id="icon-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16"/></symbol>
         <symbol id="icon-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
         <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
-        <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4A2 2 0 0 0 4 9.9l.2.1a2 2 0 0 1 1 1.7v.6a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.6a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></symbol>
-        <symbol id="icon-eyedropper" viewBox="0 0 24 24"><path d="m18.5 2.8 2.7 2.7-9.7 9.7-3.7.9.9-3.7z"/><path d="m14.8 6.5 2.7 2.7M3 21l5.7-5.7"/></symbol>
-        <symbol id="icon-file-download" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></symbol>
         <symbol id="icon-page" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18M7 12h4M7 16h7"/></symbol>
-        <symbol id="icon-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m5 18 5-5 3 3 2-2 4 4"/></symbol>
-        <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 14v6h16v-6"/></symbol>
         <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
-        <symbol id="icon-swap" viewBox="0 0 24 24"><path d="M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3"/></symbol>
-    </svg>
+        <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></symbol>
+      <symbol id="Pipette" viewBox="0 0 24 24">
+        <path
+          d="m12 9-8.414 8.414A2 2 0 0 0 3 18.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 3.828 21h1.344a2 2 0 0 0 1.414-.586L15 12"
+        />
+        <path d="m18 9 .4.4a1 1 0 1 1-3 3l-3.8-3.8a1 1 0 1 1 3-3l.4.4 3.4-3.4a1 1 0 1 1 3 3z" />
+        <path d="m2 22 .414-.414" />
+      </symbol>
+      <symbol id="Download" viewBox="0 0 24 24">
+        <path d="M12 15V3" />
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <path d="m7 10 5 5 5-5" />
+      </symbol>
+      <symbol id="Sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </symbol>
+      <symbol id="Moon" viewBox="0 0 24 24">
+        <path
+          d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+        />
+      </symbol>
+      <symbol id="Settings" viewBox="0 0 24 24">
+        <path
+          d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+        />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="Copy" viewBox="0 0 24 24">
+        <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+      </symbol>
+      <symbol id="Plus" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+        <path d="M12 5v14" />
+      </symbol>
+      <symbol id="Minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="ImagePlus" viewBox="0 0 24 24">
+        <path d="M16 5h6" />
+        <path d="M19 2v6" />
+        <path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5" />
+        <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+        <circle cx="9" cy="9" r="2" />
+      </symbol>
+      <symbol id="Bookmark" viewBox="0 0 24 24">
+        <path
+          d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"
+        />
+      </symbol>
+      <symbol id="BookmarkPlus" viewBox="0 0 24 24">
+        <path d="M12 7v6" />
+        <path d="M15 10H9" />
+        <path
+          d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"
+        />
+      </symbol>
+
+        </svg>
     <main class="app-shell">
-        <div class="app-topbar">
-            <header class="app-header">
-                <div class="brand"><img src="icons/icon128.png" alt="Palette Pilot"><h1>Palette <span>Pilot</span></h1><span id="pro-badge" class="pro-badge hide">Pro</span></div>
-                <div class="header-actions">
-                    <button id="open-side-panel" class="icon-button pro-only" type="button" title="Open side-panel workspace" aria-label="Open side-panel workspace"><svg><use href="#icon-panel"></use></svg></button>
-                    <button id="settings-button" class="icon-button" type="button" title="Settings" aria-label="Settings" aria-pressed="false"><svg><use href="#icon-settings"></use></svg></button>
-                </div>
-            </header>
-            <nav class="workspace-nav" aria-label="Workspace">
-                <button class="nav-item active" data-view-target="home" type="button"><svg><use href="#icon-home"></use></svg><span>Home</span></button>
-                <button class="nav-item" data-view-target="library" type="button"><svg><use href="#icon-library"></use></svg><span>Library</span></button>
-                <button class="nav-item" data-view-target="create" type="button"><svg><use href="#icon-sparkles"></use></svg><span>Create</span></button>
-                <button class="nav-item" data-view-target="extract" type="button"><svg><use href="#icon-extract"></use></svg><span>Extract</span></button>
-                <button class="nav-item" data-view-target="accessibility" type="button"><svg><use href="#icon-access"></use></svg><span>Access</span></button>
-                <button class="nav-item" data-view-target="export" type="button"><svg><use href="#icon-download"></use></svg><span>Export</span></button>
-            </nav>
-        </div>
-
-        <div id="toast" class="toast hide" role="status"></div>
-
-        <section class="workspace-view active" data-view="home">
-            <div class="hero-actions">
-                <button id="picker-btn" class="primary-action" type="button"><svg class="action-icon"><use href="#icon-eyedropper"></use></svg><span><strong>Pick a color</strong><small>From anywhere on screen</small></span></button>
-                <button id="quick-export-btn" class="primary-action secondary" type="button"><svg class="action-icon"><use href="#icon-file-download"></use></svg><span><strong id="quick-export-label">Export as TXT</strong><small>Recent colors</small></span></button>
+        <header class="app-header">
+            <div class="brand"><img src="icons/icon128.png" alt=""><h1>Palette Pilot</h1><span id="pro-badge" class="badge hide">Pro</span></div>
+            <div class="tools">
+                <button id="theme-button" class="icon" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <use class="theme-sun" href="#Sun"></use>
+                        <use class="theme-moon" href="#Moon"></use>
+                    </svg>
+                </button>
+                <button id="open-side-panel" class="icon pro-only" type="button" title="Open side-panel workspace" aria-label="Open side-panel workspace">
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <g class="panel-window">
+                            <rect x="3" y="4" width="18" height="16" rx="1.5"/>
+                            <rect class="panel-pane" x="15" y="4" width="6" height="16" rx="1" stroke="none" fill="currentColor"/>
+                            <path class="panel-divider" d="M15 4v16"/>
+                        </g>
+                        <use class="panel-close" href="#icon-close"></use>
+                    </svg>
+                </button>
+                <button id="settings-button" class="icon" type="button" title="Settings" aria-label="Settings" aria-pressed="false"><svg><use href="#Settings"></use></svg></button>
             </div>
-
-            <section class="content-card history-card">
-                <div class="section-heading"><h2>Color <span>History</span></h2><div class="heading-actions"><span id="history-limit" class="limit-pill">Latest 12 on Free</span><button id="clear-history" class="text-button" type="button">Clear</button></div></div>
-                <div id="empty-history" class="empty-state">Pick your first color to start building a palette.</div>
-                <ul id="recent-colors" class="swatch-grid"></ul>
-            </section>
-
-            <section class="content-card current-palette-card">
-                <div class="section-heading"><h2>Extracted <span>Palette</span><span id="home-palette-name" class="visually-hidden">My Palette</span></h2><button id="save-history-palette" class="small-button" type="button">Save recent</button></div>
-                <div id="home-palette-strip" class="palette-strip empty"><span>One saved palette is included on Free.</span></div>
-            </section>
+        </header>
+        <div id="toast" class="toast hide" role="status"></div>
+        <section class="workspace-view active" data-view="home">
+            <div class="full picker">
+                <button id="whats-new" type="button" aria-haspopup="dialog" aria-controls="release-notes">
+                    What’s new? <span class="badge release-version"></span>
+                    <span class="release-art" aria-hidden="true">
+                        <i></i><i></i><i></i><i></i><i><svg viewBox="0 0 24 24"><path d="M12 1Q13 11 23 12Q13 13 12 23Q11 13 1 12Q11 11 12 1"/></svg></i>
+                    </span>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+                <div class="sv" tabindex="0" role="group" aria-label="Use arrow keys to adjust saturation and brightness"><div class="thumb"></div></div>
+                <div class="hue"><input type="range" min="0" max="360" aria-label="Hue"><div class="thumb"></div></div>
+                <div class="value-row">
+                    <div class="field">
+                        <button class="chip" id="color-details" title="Color details" aria-label="Color details"></button>
+                        <label class="picker-readout">
+                            <input id="color-value" aria-label="Color value" spellcheck="false" autocomplete="off">
+                            <span id="color-name"></span>
+                        </label>
+                        <div class="format"><select id="color-format" aria-label="Color format"><option>HEX</option><option>RGB</option><option>HSL</option><option>OKLCH</option></select></div>
+                    </div>
+                    <button class="copy" id="copy-color" aria-label="Copy color" title="Copy color"><svg><use href="#Copy"></use></svg></button>
+                </div>
+                <button id="picker-btn" class="primary" type="button"><svg><use href="#Pipette"></use></svg>Pick a color of your screen</button>
+                <div class="row history">
+                    <h3>Recent colors<span id="history-limit" class="visually-hidden">Latest 12 on Free</span></h3>
+                    <div class="tools">
+                        <button id="clear-history" class="icon" type="button" aria-label="Clear history" title="Clear history"><svg><use href="#trash"></use></svg></button>
+                        <button id="quick-export-btn" class="icon" type="button"><svg><use href="#Download"></use></svg><span class="visually-hidden" id="quick-export-label"></span></button>
+                        <button id="save-history-palette" class="quiet" type="button"><svg><use href="#BookmarkPlus"></use></svg>Save palette</button>
+                    </div>
+                </div>
+                <div id="empty-history" class="empty-state">Pick a color to start your history.</div>
+                <div id="recent-colors" class="chips"></div>
+            </div>
         </section>
 
         <section class="workspace-view" data-view="library">
-            <div class="view-heading"><div><span class="eyebrow">Your color system</span><h2>Palette Library</h2></div><button id="new-palette" class="small-button" type="button">+ Palette</button></div>
+            <div class="view-heading"><div><h2>Palette library</h2></div><button id="new-palette" class="small-button" type="button">+ Palette</button></div>
             <div class="folder-toolbar">
                 <select id="folder-filter" aria-label="Palette folder"></select>
                 <button id="new-folder" class="outline-button pro-only" type="button">+ Folder</button>
@@ -80,24 +159,35 @@
             <form id="palette-editor" class="content-card compact-form hide">
                 <input id="palette-id" type="hidden">
                 <label>Name<input id="palette-name" type="text" maxlength="48" placeholder="Brand palette" required></label>
-                <label>Folder<select id="palette-folder"></select></label>
-                <div class="palette-colors-field"><span>Colors</span><div class="palette-color-editor"><div id="palette-color-chips" class="palette-color-chips"></div><label class="palette-color-add" title="Add color"><input id="palette-color-picker" type="color" value="#ff006a" aria-label="Add a color"><span aria-hidden="true">+</span></label></div><input id="palette-colors" type="hidden"></div>
+                <label>Folder<select id="palette-folder" aria-label="Folder"></select></label>
+                <div class="palette-colors-field"><span>Colors</span><div class="palette-color-editor"><div id="palette-color-chips" class="palette-color-chips"></div><button class="palette-color-add" type="button" id="palette-color-picker" aria-haspopup="dialog" data-color-editor="Add color" title="Add color" value="#ff006a" aria-label="Add a color">+</button></div><input id="palette-colors" type="hidden"></div>
                 <div class="form-actions"><button class="small-button" type="submit">Save palette</button><button id="cancel-palette" class="outline-button" type="button">Cancel</button></div>
             </form>
             <div id="palette-library" class="palette-library"></div>
         </section>
 
         <section class="workspace-view" data-view="create">
-            <div class="view-heading"><div><span class="eyebrow">Color lab</span><h2>Create with Color</h2></div><span class="pro-chip">Pro</span></div>
+            <div class="view-heading"><div><h2>Create palette</h2></div><button type="button" id="random-save" class="small-button" hidden><svg aria-hidden="true"><use href="#BookmarkPlus"></use></svg>Save palette</button><label class="color-control"><button type="button" id="lab-color" class="color-well" aria-haspopup="dialog" data-color-editor="Base color" value="#ff006a" aria-label="Base color"></button><span><small>Base color</small><strong id="lab-color-value">#FF006A</strong></span></label></div>
             <section class="content-card lab-controls">
-                <label class="color-control"><input id="lab-color" type="color" value="#ff006a"><span><small>Base color</small><strong id="lab-color-value">#FF006A</strong></span></label>
                 <div class="segmented-control" id="generator-tabs">
-                    <button class="active" data-generator="shades" type="button">Shades</button><button data-generator="harmony" type="button">Harmony</button><button data-generator="gradient" type="button">Gradient</button><button data-generator="theme" type="button">Themes</button>
+                    <button class="active" data-generator="shades" type="button">Shades</button><button data-generator="harmony" type="button">Harmony</button><button data-generator="gradient" type="button">Gradient</button><button data-generator="theme" type="button">Themes</button><button data-generator="random" type="button">Random</button>
+                </div>
+            </section>
+            <section id="random-panel" hidden aria-label="Random palette">
+                <div id="random-colors" aria-live="polite"></div>
+                <div class="random-actions">
+                    <button id="random-back" class="copy" type="button" aria-label="Previous palette" title="Previous palette" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h11a6 6 0 0 1 0 12h-3M9 5l-6 6 6 6" transform="translate(1 -2)"/></svg>
+                    </button>
+                    <button id="random-generate" class="primary" type="button" aria-keyshortcuts="Space">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2c6 0 8 14 14 14h2m-4-4 4 4-4 4M3 19h2c2 0 3-1 5-4m4-6c2-3 3-4 5-4h2m-4-4 4 4-4 4"/></svg>
+                        <span>Generate palette</span><kbd>Space</kbd>
+                    </button>
                 </div>
             </section>
             <section class="content-card result-card pro-feature" data-feature="Color generation">
                 <div class="section-heading"><h2 id="generator-title">Shades & Tints</h2><button id="add-generated" class="small-button" type="button">Add to palette</button></div>
-                <div id="harmony-options" class="inline-options hide"><select id="harmony-type"><option value="complementary">Complementary</option><option value="analogous">Analogous</option><option value="triadic">Triadic</option><option value="split">Split complementary</option><option value="tetradic">Tetradic</option></select></div>
+                <div id="harmony-options" class="inline-options hide"><select id="harmony-type" aria-label="Harmony type"><option value="complementary">Complementary</option><option value="analogous">Analogous</option><option value="triadic">Triadic</option><option value="split">Split complementary</option><option value="tetradic">Tetradic</option></select></div>
                 <div id="gradient-options" class="gradient-options hide">
                     <div class="gradient-toolbar">
                         <label>Type<select id="gradient-type"><option value="linear">Linear</option><option value="radial">Radial</option><option value="conic">Angular</option></select></label>
@@ -108,7 +198,7 @@
                         <small>Click the gradient line to add a stop</small>
                     </div>
                     <div class="gradient-stop-editor">
-                        <label class="gradient-stop-color"><input id="gradient-stop-color" type="color" value="#FF006A"><span><small>Selected stop</small><strong id="gradient-stop-value">#FF006A</strong></span></label>
+                        <label class="gradient-stop-color"><button type="button" id="gradient-stop-color" class="color-well" aria-haspopup="dialog" data-color-editor="Gradient stop" value="#FF006A" aria-label="Gradient stop"></button><span><small>Selected stop</small><strong id="gradient-stop-value">#FF006A</strong></span></label>
                         <label class="gradient-position-field"><small>Position</small><span><input id="gradient-stop-position" type="number" min="0" max="100" value="0"><b>%</b></span></label>
                         <button id="remove-gradient-stop" class="gradient-remove-stop" type="button" aria-label="Remove selected gradient stop">−</button>
                     </div>
@@ -117,48 +207,68 @@
             </section>
         </section>
 
-        <section class="workspace-view" data-view="extract">
-            <div class="view-heading"><div><span class="eyebrow">Capture inspiration</span><h2>Palette Extraction</h2></div><span class="pro-chip">Pro</span></div>
-            <div class="extract-grid">
-                <section class="content-card extract-card pro-feature" data-feature="Page palette extraction">
-                    <svg class="tool-icon"><use href="#icon-page"></use></svg><h3>Current Page</h3><p>Find dominant CSS colors and existing color tokens on the active page.</p><button id="extract-page" class="small-button extract-action-button" type="button"><svg><use href="#icon-sparkles"></use></svg><span>Extract page</span></button>
+        <section class="workspace-view" data-view="extract" id="image-drop-zone">
+            <div class="full extraction">
+                <div class="row">
+                    <h2>Extract palette</h2>
+                    <div class="tools">
+                        <button id="extract-page" class="icon" aria-label="Extract current page" title="Extract current page"><svg><use href="#icon-page"></use></svg></button>
+                        <button id="choose-image" class="file"><svg><use href="#ImagePlus"></use></svg>Open image</button>
+                        <input id="image-input" type="file" accept="image/*" hidden>
+                    </div>
+                </div>
+                <div class="extraction-empty hide">
+                    <svg><use href="#ImagePlus"></use></svg>
+                    <h3>Extract colors with Pro</h3>
+                    <p>Choose an image or extract the active page’s colors and CSS variables.</p>
+                    <button class="small-button" data-view-link="settings">View Pro options</button>
+                </div>
+                <section id="extraction-results-card" class="hide">
+                    <div id="image-preview-wrap" class="art">
+                        <div class="image-stage"><canvas id="image-preview" aria-label="Image preview. Drag the markers to sample colors."></canvas></div>
+                    </div>
+                    <div id="extraction-source"></div>
+                    <div class="row">
+                        <h3>Extracted colors</h3>
+                        <div class="step">
+                            <button id="fewer-colors" aria-label="Fewer colors"><svg><use href="#Minus"></use></svg></button><span id="sample-count"></span>
+                            <button id="more-colors" aria-label="More colors"><svg><use href="#Plus"></use></svg></button>
+                        </div>
+                    </div>
+                    <div id="extracted-colors" class="samples"></div>
+                    <div class="split">
+                        <button class="primary" id="save-extraction"><svg><use href="#Bookmark"></use></svg>Save palette</button>
+                        <button class="copy" id="copy-extraction" aria-label="Copy palette" title="Copy palette"><svg><use href="#Copy"></use></svg></button>
+                    </div>
+                    <div id="extracted-tokens" class="token-list"></div>
                 </section>
-                <section id="image-drop-zone" class="content-card extract-card image-drop-zone pro-feature" data-feature="Image palette extraction" tabindex="0" aria-label="Drop or paste an image to extract its colors">
-                    <svg class="tool-icon"><use href="#icon-image"></use></svg><h3>Image</h3><p>Analyze an image locally and find its dominant colors.</p><div class="drop-hint"><strong>Drop or paste</strong><small><span id="paste-shortcut">Ctrl + V</span> while Extract is open</small></div>
-                    <label class="small-button file-button extract-action-button"><svg><use href="#icon-upload"></use></svg><span>Choose image</span><input id="image-input" type="file" accept="image/*"></label>
-                </section>
+                <p class="drop-hint">Drop an image, paste with <span id="paste-shortcut">Ctrl + V</span> or <button class="text-button" id="page-link">extract page</button></p>
             </div>
-            <section id="extraction-results-card" class="content-card hide">
-                <div class="section-heading"><div><span class="eyebrow" id="extraction-source">Result</span><h2>Extracted Palette</h2></div><button id="save-extraction" class="small-button" type="button">Save palette</button></div>
-                <div id="image-preview-wrap" class="image-preview-wrap hide"><img id="image-preview" alt="Selected image preview"></div>
-                <div id="extracted-colors" class="large-swatches"></div>
-                <div id="extracted-tokens" class="token-list"></div>
-            </section>
         </section>
 
         <section class="workspace-view" data-view="accessibility">
-            <div class="view-heading"><div><span class="eyebrow">Inclusive by design</span><h2>Accessibility Studio</h2></div><span class="pro-chip">Pro</span></div>
+            <div class="view-heading"><div><h2>Contrast checker</h2></div></div>
             <section class="content-card contrast-builder">
                 <div class="contrast-inputs">
-                    <label><small>Text</small><span><input id="foreground-color" type="color" value="#ffffff"><input id="foreground-hex" type="text" value="#FFFFFF" maxlength="7"></span></label>
+                    <label for="foreground-hex"><small>Text</small><span><button type="button" id="foreground-color" class="color-well" aria-haspopup="dialog" data-color-editor="Text color" value="#ffffff" aria-label="Text color"></button><input id="foreground-hex" type="text" value="#FFFFFF" maxlength="7"></span></label>
                     <button id="swap-contrast" type="button" aria-label="Swap colors"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="swap-arrow swap-arrow-top"><path d="M3 8h15"/><path d="m15 5 3 3-3 3"/></g><g class="swap-arrow swap-arrow-bottom"><path d="M21 16H6"/><path d="m9 13-3 3 3 3"/></g></svg></button>
-                    <label><small>Background</small><span><input id="background-color" type="color" value="#5a042b"><input id="background-hex" type="text" value="#5A042B" maxlength="7"></span></label>
+                    <label for="background-hex"><small>Background</small><span><button type="button" id="background-color" class="color-well" aria-haspopup="dialog" data-color-editor="Background color" value="#5a042b" aria-label="Background color"></button><input id="background-hex" type="text" value="#5A042B" maxlength="7"></span></label>
                 </div>
                 <div id="contrast-sample" class="contrast-sample"><strong>Readable color starts here.</strong><span>Palette Pilot checks every combination.</span></div>
                 <div id="contrast-score" class="contrast-score"></div>
             </section>
             <section class="content-card pro-feature" data-feature="Complete accessibility studio">
-                <div class="section-heading"><h2>Palette Contrast Matrix</h2><span class="pro-chip">WCAG</span></div>
+                <div class="section-heading"><h2>Palette contrast matrix</h2><span class="pro-chip">WCAG</span></div>
                 <div id="contrast-matrix" class="contrast-matrix"></div>
             </section>
             <section class="content-card pro-feature" data-feature="Color-blindness simulation">
-                <div class="section-heading"><h2>Color-blindness Simulation</h2><select id="vision-mode"><option value="protanopia">Protanopia</option><option value="deuteranopia">Deuteranopia</option><option value="tritanopia">Tritanopia</option><option value="achromatopsia">Achromatopsia</option></select></div>
+                <div class="section-heading"><h2>Color-blindness simulation</h2><select id="vision-mode" aria-label="Simulation"><option value="protanopia">Protanopia</option><option value="deuteranopia">Deuteranopia</option><option value="tritanopia">Tritanopia</option><option value="achromatopsia">Achromatopsia</option></select></div>
                 <div id="vision-preview" class="vision-preview"></div>
             </section>
         </section>
 
         <section class="workspace-view" data-view="export">
-            <div class="view-heading"><div><span class="eyebrow">Ready for your workflow</span><h2>Export Palette</h2></div><span id="export-color-count" class="limit-pill">0 colors</span></div>
+            <div class="view-heading"><div><h2>Export palette</h2></div><span id="export-color-count" class="limit-pill">0 colors</span></div>
             <section class="content-card export-source-card">
                 <label>Palette<select id="export-palette"></select></label>
                 <div id="export-preview" class="palette-strip"></div>
@@ -176,20 +286,20 @@
                 <button class="disabled" data-format="pdf" data-pro-format type="button" disabled><svg class="export-lock"><use href="#icon-lock"></use></svg><strong>PDF</strong><small>Pro</small></button>
             </div>
             <section class="content-card pro-feature token-studio" data-feature="Semantic color tokens">
-                <div class="section-heading"><div><span class="eyebrow">Design system</span><h2>Semantic Tokens</h2></div><button id="auto-tokens" class="small-button" type="button">Auto map</button></div>
+                <div class="section-heading"><div><h2>Semantic tokens</h2></div><button id="auto-tokens" class="small-button" type="button">Auto map</button></div>
                 <div id="semantic-tokens" class="semantic-tokens"></div>
             </section>
         </section>
 
         <section class="workspace-view" data-view="settings">
-            <div class="view-heading"><div><span class="eyebrow">Preferences</span><h2>Settings</h2></div></div>
+            <div class="view-heading"><div><h2>Settings</h2></div></div>
             <section class="content-card settings-card">
                 <div class="setting-row"><div><h3>Light mode</h3><p>Use a clean, bright theme throughout Palette Pilot.</p></div><label class="switch"><input id="theme-input" type="checkbox" role="switch" aria-label="Light mode"><span></span></label></div>
-                <div class="setting-row"><div><h3>Quick Pick</h3><p>Copy the color code as soon as it is picked.</p></div><label class="switch"><input id="quickpick-input" type="checkbox"><span></span></label></div>
-                <div class="setting-row"><div><h3>Quick export format</h3><p>TXT and CSS are free. Pro adds more export formats for your colors.</p></div><select id="quick-export-format"><option value="txt">TXT</option><option value="css">CSS</option><option value="csv" data-pro-format>CSV · Pro</option><option value="scss" data-pro-format>SCSS · Pro</option><option value="tailwind" data-pro-format>Tailwind · Pro</option><option value="json" data-pro-format>JSON · Pro</option></select></div>
+                <div class="setting-row"><div><h3>Quick Pick</h3><p>Copy the color code as soon as it is picked.</p></div><label class="switch"><input id="quickpick-input" aria-label="Quick Pick" type="checkbox"><span></span></label></div>
+                <div class="setting-row"><div><h3>Quick export format</h3><p>TXT and CSS are free. Pro adds more export formats for your colors.</p></div><select id="quick-export-format" aria-label="Quick export format"><option value="txt">TXT</option><option value="css">CSS</option><option value="csv" data-pro-format>CSV · Pro</option><option value="scss" data-pro-format>SCSS · Pro</option><option value="tailwind" data-pro-format>Tailwind · Pro</option><option value="json" data-pro-format>JSON · Pro</option></select></div>
             </section>
             <section class="content-card shortcuts-card pro-feature" data-feature="Keyboard shortcuts">
-                <div class="section-heading"><div><span class="eyebrow">Faster workflow</span><h2>Keyboard Shortcuts</h2></div><div class="shortcut-heading-actions"><span id="shortcut-platform" class="limit-pill">Windows</span><button id="remap-shortcuts" class="shortcut-remap" type="button">Remap</button></div></div>
+                <div class="section-heading"><div><h2>Keyboard shortcuts</h2></div><div class="shortcut-heading-actions"><span id="shortcut-platform" class="limit-pill">Windows</span><button id="remap-shortcuts" class="shortcut-remap" type="button">Remap</button></div></div>
                 <p class="shortcut-note">Works browser-wide, even when Palette Pilot is closed. Remap in browser settings.</p>
                 <div id="keyboard-shortcuts" class="shortcut-list"></div>
             </section>
@@ -221,28 +331,109 @@
                 <p id="license-message" class="license-message" role="status"></p>
             </section>
         </section>
+        <nav class="workspace-nav" aria-label="Workspace">
+            <button class="nav-item active" data-view-target="home" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24">
+                    <g class="pipette"><path d="m12 9-8.414 8.414A2 2 0 0 0 3 18.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 3.828 21h1.344a2 2 0 0 0 1.414-.586L15 12" /><path d="m18 9 .4.4a1 1 0 1 1-3 3l-3.8-3.8a1 1 0 1 1 3-3l.4.4 3.4-3.4a1 1 0 1 1 3 3z" /><path d="m2 22 .414-.414" /></g>
+                    <circle class="ink-drop" cx="3" cy="21" r="1.9" fill="currentColor" stroke="none" opacity="0"/>
+                </svg>Picker</button>
+            <button class="nav-item" data-view-target="library"><svg aria-hidden="true" viewBox="0 0 24 24">
+                    <g class="book book-back"><path d="M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7" /></g>
+                    <g class="book book-middle"><path d="m11 8 2.3-2.3a2.4 2.4 0 0 1 3.404.004L18.6 7.6a2.4 2.4 0 0 1 .026 3.434L9.9 19.8" /></g>
+                    <g class="book book-front"><path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z" /><path d="M 7 17h.01" /></g>
+                </svg>Library</button>
+            <button class="nav-item" data-view-target="create"><svg aria-hidden="true" viewBox="0 0 24 24">
+                    <g class="star-main"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /></g>
+                    <g class="star-small"><path d="M20 2v4" /><path d="M22 4h-4" /></g>
+                    <g class="star-dot"><circle cx="4" cy="20" r="2" /></g>
+                </svg>Create</button>
+            <button class="nav-item" data-view-target="extract"><svg aria-hidden="true" viewBox="0 0 24 24">
+                    <g class="scan-frame"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /></g>
+                    <g class="scan-line"><path d="M7 12h10" /></g>
+                </svg>Extract</button>
+            <button class="nav-item" data-view-target="accessibility"><svg aria-hidden="true" viewBox="0 0 24 24">
+                    <g class="contrast-ring"><circle cx="12" cy="12" r="10" /></g>
+                    <g class="contrast-half"><path d="M12 18a6 6 0 0 0 0-12v12z" /></g>
+                </svg>Contrast</button>
+            <button class="nav-item" data-view-target="export"><svg aria-hidden="true" viewBox="0 0 24 24">
+                    <g class="download-arrow"><path d="M12 15V3" /><path d="m7 10 5 5 5-5" /></g>
+                    <g class="download-tray"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /></g>
+                </svg>Export</button>
+        </nav>
     </main>
+
+    <dialog id="release-notes" aria-labelledby="release-title">
+        <form method="dialog">
+            <div class="row">
+                <h2 id="release-title">What’s new? <span class="badge release-version"></span></h2>
+                <button class="icon" aria-label="Close"><svg aria-hidden="true"><use href="#icon-close"></use></svg></button>
+            </div>
+            <ul>
+                <li>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 15h18M9 15v6m6-6v6"/></svg>
+                    <div><h3>A new layout</h3><p>Switch between six tools in the bottom bar. Your saved palettes live in Library.</p></div>
+                </li>
+                <li>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5a2 2 0 0 1 2-2h6l10 10-8 8L3 11Z"/><circle cx="8" cy="8" r="1"/></svg>
+                    <div><h3>Smart color names</h3><p>See a name below the color code. Click the name in Color details to copy it.</p></div>
+                </li>
+                <li>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h2c5 0 9 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 4-3m6-6c1-2 2-3 4-3h2m-3-3 3 3-3 3"/></svg>
+                    <div><h3>Random palettes</h3><p>In Create → Random, lock your favorite colors and press Space to shuffle the rest.</p></div>
+                </li>
+                <li>
+                    <svg aria-hidden="true"><use href="#Pipette"></use></svg>
+                    <div><h3>Screen picking</h3><p>The popup steps aside as you pick. Each pick is saved in Recent colors.</p></div>
+                </li>
+            </ul>
+            <button class="primary" autofocus>Got it</button>
+        </form>
+    </dialog>
 
     <div id="pro-welcome" class="pro-welcome hide" role="dialog" aria-modal="true" aria-labelledby="pro-welcome-title" aria-describedby="pro-welcome-description">
         <section class="pro-welcome-content">
-            <div class="pro-welcome-emblem" aria-hidden="true">
-                <span class="pro-welcome-halo"></span>
-                <span class="pro-welcome-ring"></span>
-                <img src="icons/icon128.png" alt="">
-                <svg class="pro-welcome-spark"><use href="#icon-sparkles"></use></svg>
+            <div class="welcome-art" aria-hidden="true">
+                <div class="welcome-fan">
+                    <i style="--angle:-72deg; --ink:#ffb313"></i>
+                    <i style="--angle:72deg; --ink:#06cfbe"></i>
+                    <i style="--angle:-48deg; --ink:#ff682e"></i>
+                    <i style="--angle:48deg; --ink:#167aff"></i>
+                    <i style="--angle:-24deg; --ink:#ff344f"></i>
+                    <i style="--angle:24deg; --ink:#803cff"></i>
+                    <div class="welcome-cover">
+                        <svg viewBox="0 0 128 128">
+                            <g transform="translate(62 66) rotate(45)">
+                                <path fill-rule="evenodd" d="M-18-40a18 18 0 0 1 36 0v20h3a6 6 0 0 1 0 12h-5v36c0 9-10 13-10 20v2a6 6 0 0 1-12 0v-2c0-7-10-11-10-20V-8h-5a6 6 0 0 1 0-12h3ZM-7-8V30L7 16V-8Z"/>
+                            </g>
+                        </svg>
+                    </div>
+                </div>
+                <svg class="welcome-stars" viewBox="0 0 300 160">
+                    <path fill="#ffbd3a" d="M54 34Q55 47 67 48Q55 49 54 62Q53 49 41 48Q53 47 54 34Z"/>
+                    <path fill="#ff72ac" d="M222 12Q223 21 232 22Q223 23 222 32Q221 23 212 22Q221 21 222 12Z"/>
+                    <path fill="#9a7aff" d="M267 86Q268 96 277 97Q268 98 267 108Q266 98 257 97Q266 96 267 86Z"/>
+                    <circle fill="#38cec7" cx="94" cy="20" r="2.5"/>
+                    <circle fill="#a98aff" cx="254" cy="62" r="3"/>
+                    <circle fill="#ff638f" cx="32" cy="109" r="2.5"/>
+                </svg>
             </div>
-            <span class="pro-welcome-plan">Lifetime Pro unlocked</span>
-            <h2 id="pro-welcome-title">Welcome to Palette Pilot Pro</h2>
-            <p id="pro-welcome-description">Unlimited palettes, extraction, color tools, accessibility checks and every Pro export are ready.</p>
-            <div class="pro-welcome-colors" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-            <button id="dismiss-pro-welcome" class="pro-welcome-button" type="button">Start creating</button>
+            <h2 id="pro-welcome-title">Welcome to Pro!</h2>
+            <p id="pro-welcome-description">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12C9.5 8.5 8 7 6 7a5 5 0 0 0 0 10c4.5 0 7.5-10 12-10a5 5 0 0 1 0 10c-2 0-3.5-1.5-6-5Z"/></svg>
+                Lifetime access unlocked
+            </p>
+            <ul class="welcome-tools">
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Unlimited palettes and folders</li>
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.5"/><path d="m5 20 9-9a2 2 0 0 1 3 0l4 4"/></svg>Pick colors from images and pages</li>
+                <li><svg aria-hidden="true"><use href="#Download"></use></svg>Export in all 10 formats</li>
+            </ul>
+            <button id="dismiss-pro-welcome" class="primary" type="button">Start creating</button>
         </section>
     </div>
 
     <div id="transfer-license-modal" class="transfer-backdrop hide" role="dialog" aria-modal="true" aria-labelledby="transfer-license-title">
         <section class="transfer-panel">
             <div class="transfer-header">
-                <div><span class="eyebrow">Move Pro access</span><h2 id="transfer-license-title">Transfer to another device</h2></div>
+                <div><h2 id="transfer-license-title">Transfer to another device</h2></div>
                 <button id="close-transfer" class="transfer-close" type="button" aria-label="Close transfer dialog">×</button>
             </div>
             <p class="muted">Copy this license key first. Confirming the transfer will deactivate Pro on this installation and free its activation slot.</p>

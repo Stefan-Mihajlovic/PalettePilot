@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="#fff">
+  <title>Palette Pilot</title>
+  <defs>
+    <linearGradient id="tone" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0" stop-color="#f50966"/>
+      <stop offset="1" stop-color="#ff599c"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="34" fill="url(#tone)"/>
+  <g transform="translate(62 66) rotate(45) scale(1.05)">
+    <path fill-rule="evenodd" d="M-18-40a18 18 0 0 1 36 0v20h3a6 6 0 0 1 0 12h-5v36c0 9-10 13-10 20v2a6 6 0 0 1-12 0v-2c0-7-10-11-10-20V-8h-5a6 6 0 0 1 0-12h3ZM-7-8V30L7 16V-8Z"/>
+  </g>
+</svg>

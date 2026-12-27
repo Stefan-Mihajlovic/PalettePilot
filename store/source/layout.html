@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Palette Pilot · store artwork</title>
+  <style>
+    @font-face {
+      font-family: DM;
+      src: url(../../assets/dm-sans.woff2);
+      font-weight: 100 900;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: DM;
+      -webkit-font-smoothing: antialiased;
+    }
+    #page {
+      color: var(--ink);
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      isolation: isolate;
+      overflow: hidden;
+    }
+    img {
+      display: block;
+    }
+    .brand {
+      position: absolute;
+      top: 70px;
+      left: 78px;
+      font-size: 34px;
+      font-weight: 810;
+      letter-spacing: -1.9px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+    .brand img {
+      width: 51px;
+      height: 51px;
+    }
+    .copy {
+      position: absolute;
+      top: 182px;
+      left: 75px;
+      width: 650px;
+    }
+    h1 {
+      font-size: 84px;
+      line-height: 1;
+      font-weight: 805;
+      margin: 0;
+      letter-spacing: -0.057em;
+      white-space: nowrap;
+    }
+    p {
+      font-weight: 490;
+      letter-spacing: -0.04em;
+      font-size: 29px;
+      line-height: 1.27;
+      margin: 29px 0 0 4px;
+      opacity: 0.85;
+    }
+    .ui {
+      position: absolute;
+      right: 90px;
+      top: 55px;
+      width: 460px;
+      height: 690px;
+      border-radius: 24px;
+      box-shadow:
+        0 38px 64px -17px #2b0b4742,
+        0 12px 24px -8px #33113026,
+        0 0 0 1px #ffffff40;
+      image-rendering: auto;
+    }
+    .art,
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .grain {
+      opacity: 0.043;
+      mix-blend-mode: soft-light;
+    }
+    #page:has(.coast) {
+      background: linear-gradient(163deg, #fff2d3 2%, #ffcca1 41%, #ff965b 76%);
+    }
+    .coast {
+      position: absolute;
+      width: 100%;
+      top: 329px;
+      mask-image: linear-gradient(transparent, #000 22%);
+    }
+    .ring {
+      position: absolute;
+      width: 37px;
+      height: 37px;
+      border: 5px solid white;
+      border-radius: 50%;
+      box-shadow:
+        0 3px 8px #0d0a3559,
+        inset 0 0 3px #0001;
+      transform: translate(-50%, -50%);
+    }
+    .sample {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      background: white;
+      box-shadow:
+        0 12px 30px #31002f25,
+        0 2px 5px #38002c16;
+      padding: 13px 20px 13px 15px;
+      border-radius: 20px;
+      font-weight: 740;
+      color: #20182b;
+      font-size: 28px;
+      letter-spacing: -0.04em;
+      left: 188px;
+      top: 548px;
+      transform: rotate(-7deg);
+    }
+    .sample::before {
+      content: '';
+      background: var(--color);
+      border-radius: 50%;
+      width: 34px;
+      height: 34px;
+    }
+    .sample:after {
+      content: '';
+      background: white;
+      position: absolute;
+      left: calc(50% - 9px);
+      width: 18px;
+      height: 18px;
+      bottom: -7px;
+      border-radius: 4px;
+      transform: rotate(45deg);
+    }
+    .fan {
+      position: absolute;
+      border-radius: 23px;
+      box-shadow:
+        -2px 2px 6px #19064814,
+        -13px 12px 29px #2a0f6a2b,
+        inset 0 2px 1px #fff7,
+        inset 0 -2px #2a0f6a33;
+      padding: 21px 16px;
+      transform-origin: 50% 100%;
+      height: 440px;
+      width: 168px;
+      top: 526px;
+      left: 284px;
+    }
+    .fan span {
+      font-size: 20px;
+      font-weight: 730;
+      letter-spacing: -0.03em;
+    }
+    .fan i {
+      position: absolute;
+      top: 86px;
+      left: 0;
+      width: 100%;
+      height: 95px;
+      background: #ffffff27;
+      box-shadow:
+        0 95px #ffffff56,
+        0 190px #ffffff87;
+    }
+    .fan svg {
+      width: 21px;
+      position: absolute;
+      right: 33px;
+      top: 22px;
+    }
+    .type {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      width: 315px;
+      height: 285px;
+      border-radius: 36px;
+      font-size: 163px;
+      letter-spacing: -0.09em;
+      font-weight: 780;
+      padding-right: 12px;
+      box-shadow:
+        0 10px 28px #0300232b,
+        inset 0 2px 1px #fff5;
+    }
+    .ratio {
+      position: absolute;
+      background: #fffbf3;
+      color: #241453;
+      padding: 12px 22px;
+      font-size: 27px;
+      font-weight: 790;
+      letter-spacing: -0.04em;
+      border-radius: 40px;
+      box-shadow: 0 8px 19px #1a142737;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .paper {
+      position: absolute;
+      bottom: -47px;
+      width: 204px;
+      height: 285px;
+      filter: drop-shadow(0 16px 18px #062f3a35);
+    }
+    .file {
+      clip-path: polygon(0 0, 140px 0, 100% 64px, 100% 100%, 0 100%);
+      bottom: -47px;
+      width: 204px;
+      height: 285px;
+      border-radius: 24px;
+      box-shadow: inset 0 3px 2px #fff6;
+      overflow: hidden;
+      padding: 39px 24px;
+    }
+    .file::before {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 64px;
+      height: 64px;
+      border-bottom-left-radius: 16px;
+      background: #ffffff68;
+      box-shadow: 0 5px 16px #0002;
+    }
+    .file strong {
+      display: block;
+      font-size: 40px;
+      letter-spacing: -0.055em;
+      margin-top: 17px;
+    }
+    .file svg {
+      width: 56px;
+      display: block;
+    }
+    .promo {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(118deg, #fff1f5 0%, #ffe5f0 56%, #ffcede);
+      color: #29142a;
+    }
+    .promo .brand {
+      top: 51px;
+      left: 79px;
+      font-size: 35px;
+    }
+    .promo .copy {
+      top: 146px;
+      left: 75px;
+      width: 680px;
+    }
+    .promo h1 {
+      font-size: 84px;
+      letter-spacing: -0.061em;
+      line-height: 0.99;
+    }
+    .promo p {
+      font-size: 29px;
+      margin-top: 24px;
+      line-height: 1.28;
+      letter-spacing: -0.035em;
+    }
+    .picked {
+      position: absolute;
+      width: 500px;
+      height: 303px;
+      top: 48px;
+      right: 118px;
+      transform: rotate(4deg);
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow:
+        0 30px 44px #31123245,
+        0 3px 6px #27061726;
+    }
+    .picked img {
+      width: 100%;
+      position: absolute;
+      top: -61px;
+    }
+    .palette-paper {
+      display: flex;
+      position: absolute;
+      width: 540px;
+      top: 378px;
+      right: 155px;
+      padding: 12px 12px 10px;
+      border-radius: 23px;
+      transform: rotate(-3deg);
+      color: #25152b;
+      background: #fff;
+      box-shadow:
+        0 25px 46px #2e09484d,
+        0 3px 6px #2f0a3021;
+    }
+    .palette-paper span {
+      flex: 1;
+      text-align: center;
+      font-weight: 730;
+      font-size: 18px;
+      letter-spacing: -0.03em;
+    }
+    .palette-paper span::before {
+      content: '';
+      display: block;
+      height: 84px;
+      background: var(--swatch);
+      margin-bottom: 9px;
+    }
+    .palette-paper span:first-child::before {
+      border-radius: 13px 0 0 13px;
+    }
+    .palette-paper span:last-child::before {
+      border-radius: 0 13px 13px 0;
+    }
+    .tile .brand {
+      top: 23px;
+      left: 26px;
+      font-size: 24px;
+      gap: 9px;
+      letter-spacing: -1.2px;
+    }
+    .tile .brand img {
+      width: 36px;
+      height: 36px;
+    }
+    .tile .copy {
+      top: 77px;
+      left: 24px;
+      width: 400px;
+    }
+    .tile h1 {
+      font-size: 42px;
+      line-height: 1.02;
+      letter-spacing: -0.06em;
+    }
+    .tile .sample {
+      top: 180px;
+      left: 222px;
+      transform: rotate(-9deg) scale(0.59);
+      transform-origin: top left;
+    }
+    .tile .ring {
+      width: 23px;
+      height: 23px;
+      border-width: 3px;
+    }
+    .board {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: repeat(3, 390px);
+      padding: 20px;
+      gap: 20px;
+      background: #e7e7ed;
+      height: 100%;
+    }
+    .board img {
+      width: 100%;
+      border-radius: 10px;
+      box-shadow: 0 3px 12px #0001;
+    }
+    .board div {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .board div img + img {
+      width: 193px;
+    }
+  </style>
+  <body>
+    <main id="page"></main>
+    <script>
+      const app = document.querySelector('#page'),
+        logo = '../../icons/palette-pilot.svg';
+      const lines = [
+        [
+          '#FFEAF2',
+          '#281228',
+          'Pick any color<br>on your screen.',
+          'See its name and copy the code in<br>HEX, RGB, HSL or OKLCH.',
+        ],
+        [
+          '#FFBA81',
+          '#381425',
+          'Find a palette<br>in any image.',
+          'Sample up to ten colors from a photo<br>or illustration with Pro.',
+        ],
+        [
+          '#EAE5FF',
+          '#241254',
+          'Create a palette<br>in seconds.',
+          'Lock the colors you love and press<br>Space to shuffle the rest.',
+        ],
+        [
+          '#302168',
+          '#FFF6DD',
+          'Check contrast<br>as you design.',
+          'See which color pairs pass WCAG<br>AA and AAA for text.',
+        ],
+        [
+          '#CCF6EA',
+          '#0B3937',
+          'Export your<br>color palette.',
+          'Get CSS and TXT for free, or unlock<br>eight more formats with Pro.',
+        ],
+      ];
+      const svg = (width, height, items) =>
+        `<svg class="art" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${items}</svg>`;
+      function ribbon(paths, colors) {
+        return paths
+          .map(
+            (path, i) => `<defs><linearGradient id="g${i}" x2="1" y2=".22">
+ <stop stop-color="${colors[i]}"/><stop offset=".32" stop-color="${colors[i]}"/><stop offset=".68" stop-color="${colors[i + 1] || colors[i]}"/><stop offset="1" stop-color="${colors[i]}"/></linearGradient></defs>
+ <path d="${path} L1550 1050H-80Z" fill="url(#g${i})" stroke="#fff" stroke-opacity=".24" stroke-width="1.6"/>`,
+          )
+          .join('');
+      }
+      function waves(colors) {
+        return svg(
+          1280,
+          800,
+          ribbon(
+            [
+              'M-80 525 C242 452 467 793 804 450 S1130 10 1540 -105',
+              'M-80 576 C254 436 506 876 830 485 S1202 76 1540 -35',
+              'M-80 726 C244 396 538 953 876 522 S1250 120 1540 46',
+              'M-80 858 C316 412 570 1035 923 556 S1280 200 1540 116',
+              'M-80 964 C357 476 575 1140 965 606 S1310 280 1540 226',
+              'M-80 1050 C426 572 661 1190 1028 674 S1420 396 1540 376',
+            ],
+            colors,
+          ),
+        );
+      }
+      function pin(x, y, color) {
+        return `<i class="ring" style="left:${x}px;top:${y}px;background:${color}"></i>`;
+      }
+      const lock = `<svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>`;
+      function motifs({ index, random, recent, contrast, pins, samples, tones, tokens }) {
+        if (index === 0)
+          return (
+            waves(['#FF965E', '#FF5278', recent[0], '#A331E6', '#6235F5', '#344FFD']) +
+            pin(293, 662, recent[0]) +
+            `<div class="sample" style="--color:${recent[0]}">${recent[0]}</div>`
+          );
+        if (index === 1)
+          return (
+            `<img class="coast" src="Golden-Cove.png">` +
+            pins.map(([x, y], i) => (x < 0.55 ? pin(x * 1280, 329 + y * 640, samples[i]) : '')).join('')
+          );
+        if (index === 2)
+          return (
+            waves(['#D1C6FF', '#B6A4FF', '#907AFF', '#7961FF', '#623BEE', '#4829C7']) +
+            random
+              .map(
+                (c, i) =>
+                  `<div class="fan" style="background:${c};color:${i < 2 ? 'white' : '#351334'};transform:rotate(${(i - 2) * 21}deg)"><span>${c}</span>${i === 1 || i === 3 ? lock : ''}<i></i></div>`,
+              )
+              .join('')
+          );
+        if (index === 3)
+          return (
+            waves(['#48348E', '#5F46CA', '#8264EF', '#AE91FF', '#F8A6DA', '#FF647E']) +
+            `<div class="type" style="left:54px;top:544px;transform:rotate(-11deg);background:${tones[2]};color:${tones[0]}">Aa</div>
+ <div class="type" style="left:350px;top:541px;transform:rotate(9deg);background:${tones[0]};color:${tones[2]}">Aa</div>
+ <div class="ratio" style="left:274px;top:529px"><svg viewBox="0 0 24 24" width="28"><circle cx="12" cy="12" r="12" fill="#109675"/><path d="m6 12 4 4 8-8" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>${contrast}</div>`
+          );
+        if (index === 4)
+          return (
+            waves(['#9EECD4', '#6CDDCA', '#16B8AA', '#057E71', '#025261', '#283454']) +
+            ['CSS', 'SVG', 'PNG']
+              .map(
+                (
+                  name,
+                  i,
+                ) => `<div class="paper" style="color:${i === 1 ? '#462139' : 'white'};left:${65 + i * 178}px;transform:rotate(${(i - 1) * 14}deg) translateY(${i === 1 ? -30 : 6}px)"><div class="file" style="background:${[tokens[0], tokens[3], tokens[2]][i]}">
+ <svg viewBox="0 0 48 48" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6" fill="none">${
+   [
+     '<path d="m13 14-10 10 10 10m22-20 10 10-10 10M28 6l-8 36"/>',
+     '<path d="M4 39C4 4 44 4 44 39M6 13h36"/><rect x="18" y="7" width="12" height="12" rx="2" fill="currentColor"/><circle cx="5" cy="13" r="3" fill="currentColor"/><circle cx="43" cy="13" r="3"/><path d="M1 37h7v7H1zM40 37h7v7h-7z" fill="currentColor"/>',
+     '<rect x="4" y="5" width="40" height="38" rx="7"/><path d="m4 34 10-10 9 8 10-14 11 13"/><circle cx="15" cy="15" r="3"/>',
+   ][i]
+ }</svg><strong>${name}</strong></div></div>`,
+              )
+              .join('')
+          );
+      }
+      function promo({ recent, views }) {
+        const small = innerWidth === 440;
+        const bands = ribbon(
+          [
+            'M-80 424 C212 417 445 636 834 341 S1310 13 1540 -106',
+            'M-80 496 C251 392 500 679 877 394 S1300 44 1540 -36',
+            'M-80 591 C269 396 508 728 921 442 S1300 113 1540 46',
+            'M-80 662 C328 410 625 740 946 493 S1300 185 1540 130',
+            'M-80 698 C410 458 643 780 1002 541 S1300 275 1540 212',
+            'M-80 750 C510 505 664 835 1096 588 S1300 355 1540 315',
+          ],
+          ['#FFB13C', '#FF7053', recent[0], '#AD28CA', '#6633EF', '#2E68F9'],
+        );
+        const viewBox = small ? '-78 -85 1400 665' : '0 0 1400 560';
+        const art = `<svg class="art" viewBox="${viewBox}" preserveAspectRatio="none">${bands}</svg>`;
+        const graphic = small
+          ? pin(286, 236, recent[0]) + `<div class="sample" style="--color:${recent[0]}">${recent[0]}</div>`
+          : `<div class="picked"><img src="${views[0]}"></div>
+             <div class="palette-paper">${[recent[0], recent[1], recent[2], recent[3], recent[5]].map((color) => `<span style="--swatch:${color}">${color}</span>`).join('')}</div>`;
+        return `<section class="promo ${small ? 'tile' : 'marquee'}">${art}
+          <div class="brand"><img src="${logo}">Palette Pilot</div>
+          <div class="copy">${
+            small
+              ? '<h1>Pick colors.<br>Build palettes.</h1>'
+              : '<h1>Pick any color.<br>Build a palette.</h1><p>Copy HEX, RGB, HSL or OKLCH values.<br>Check contrast and export palettes as CSS.</p>'
+          }</div>
+          ${graphic}
+        </section>`;
+      }
+      function grain() {
+        let seed = 4561;
+        const canvas = document.createElement('canvas');
+        canvas.width = innerWidth;
+        canvas.height = innerHeight;
+        canvas.className = 'grain';
+        const ctx = canvas.getContext('2d'),
+          image = ctx.createImageData(innerWidth, innerHeight);
+        for (let i = 0; i < image.data.length; i += 4) {
+          seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+          image.data[i] = image.data[i + 1] = image.data[i + 2] = seed >>> 24;
+          image.data[i + 3] = 255;
+        }
+        ctx.putImageData(image, 0, 0);
+        app.append(canvas);
+      }
+      window.draw = (data) => {
+        const { index, mode, views, shots } = data,
+          [bg, ink, title, sub] = lines[index];
+        app.style.backgroundColor = mode === 'slide' && index !== 1 ? bg : 'transparent';
+        app.style.setProperty('--ink', ink);
+        if (mode === 'promo') {
+          app.innerHTML = promo(data);
+          grain();
+        } else if (mode === 'overview') {
+          app.innerHTML =
+            '<div class="board">' +
+            shots.map((file) => `<img src="../screenshots/${file}.png">`).join('') +
+            '<div><img src="../promos/marquee-1400x560.png"><img src="../promos/small-440x280.png"></div></div>';
+        } else {
+          app.innerHTML = motifs(data);
+          if (index !== 1) grain();
+          app.insertAdjacentHTML(
+            'beforeend',
+            `<div class="brand"><img src="${logo}">Palette Pilot</div>
+ <div class="copy"><h1>${title}</h1><p>${sub}</p></div>
+ <img class="ui" src="${views[index]}">`,
+          );
+        }
+      };
+    </script>
+  </body>
+</html>

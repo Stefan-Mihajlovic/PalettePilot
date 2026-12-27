@@ -7,11 +7,30 @@
   </picture>
 </h1>
 
-Palette Pilot is a local-first browser color workspace. Version 2 keeps the fast screen picker and adds saved palettes, creation tools, extraction, accessibility analysis, semantic tokens, side-panel mode, and production-ready exports.
+Palette Pilot is a local-first browser color workspace. Version 3 brings a live color editor, a bottom navigation bar, keyboard-accessible menus, and light and dark themes to the popup and side panel. Existing local palettes, history, preferences, and license data use the same storage keys as version 2.
+
+## Picking colors
+
+Use the saturation and brightness field, hue slider, or HEX input to make a color. Select a recent color for its details, or use the format menu and copy button for the current value.
+
+Select a swatch in Color details, Create, Contrast, or Export’s semantic tokens, or click + in the Library palette editor to open the shared color editor. Enter HEX, RGB, or HSL values, or adjust the spectrum. The split preview compares the original and new colors. Click it to reset, choose Apply to confirm, or press Esc to discard the draft.
+
+Hover over a palette strip in Library or Export to see a color’s HEX value. Click a color to copy its HEX value, or focus it with Tab and press Enter.
+
+The toolbar popup closes before picking from a supported web page. On restricted pages, a temporary tab displays a local capture of the visible page. Click a pixel to sample it, press Space to use the system eyedropper when available, or press Esc to cancel. The temporary view closes when finished. If tab capture and injection are both unavailable, the popup shrinks for native selection.
+
+In Extract, use the sample artwork or open, drop, or paste an image. Drag the markers or use arrow keys to adjust samples. Choose up to ten colors. The page button extracts CSS colors and tokens from the active tab.
+
+## Smart color names and random palettes
+
+The picker shows a local name for each color based on its hue, saturation and lightness. Click the name in Color details to copy it. Similar shades can share a name. Use HEX for the exact color.
+
+Open **Create → Random** to generate five colors. Click a lock to keep that color in place, then press **Space** or choose **Generate palette**. The back button restores the previous palette. Click a name to edit the color or its HEX code to copy it. The extension keeps the latest draft and locks on this device. **Save palette** opens the Library editor where you can rename it and choose a folder.
 
 ## Free
 
 - Unlimited color picking
+- Smart color names and random palettes
 - HEX, RGB, HSL, and OKLCH values
 - Twelve recent colors
 - Quick copy
@@ -48,8 +67,11 @@ Palette data stays in local extension storage. Image analysis happens locally. P
 
 - `node --test tests/*.test.cjs` checks signatures, expiry, opt-in, cancellation, offline access, concurrent responses and paid precedence.
 - `node tests/trial-browser.cjs` runs an isolated unpacked Chromium extension against a mocked API with disposable signing keys. Requires Playwright and its Chromium browser. Set `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` if using an existing installation. Production files, browser profiles and licenses are untouched.
-- Load this directory as an unpacked extension to try the production integration. Include `licensing.js` when packaging the extension.
+- `node tests/popup-browser.cjs` checks a real toolbar popup, restricted-page selection, and saved history in a temporary Chromium or Edge profile. It requires a browser with the CDP extension action command.
+- Load this directory as an unpacked extension. Include `assets/`, `icons/`, and the runtime scripts, HTML, CSS, license and manifest in release archives. The standalone `redesign/` prototype is excluded.
 
 ## License
+
+DM Sans and Lucide icons are distributed under their respective licenses in `assets/`.
 
 Copyright (c) 2023-2026 Stefan Mihajlovic. Palette Pilot is proprietary software and all rights are reserved. No permission is granted to use, copy, modify, or distribute its source code. See the [LICENSE](./LICENSE) file for the full terms.

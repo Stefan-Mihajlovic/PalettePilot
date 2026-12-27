@@ -35,7 +35,7 @@ async function harness(background = false) {
     });
     const licensing=read('licensing.js').replace(/const PUBLIC_JWK = .*?;/,`const PUBLIC_JWK = ${JSON.stringify(jwk)};`);
     context.importScripts=()=>vm.runInContext(licensing,context);
-    vm.runInContext(background?read('background.js'):licensing+'\n'+read('index.js').split('\napplyTheme();')[0],context);
+    vm.runInContext(background?read('background.js'):licensing+'\n'+read('assets/color-controls.js')+'\n'+read('index.js').split('\napplyTheme();')[0],context);
     if(!background)vm.runInContext('renderAll=()=>{};syncQuickExport=()=>{};consumePendingCommand=async()=>{};showToast=()=>{};showProWelcome=()=>{}',context);
     async function sign(overrides={},headerOverrides={}) {
         const payload={product:'palette_pilot_pro',plan:'trial',installation:Buffer.from(await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(installation))).toString('hex'),startedAt:Math.floor(now/1000)-10,exp:Math.floor(now/1000)+1209600,...overrides};

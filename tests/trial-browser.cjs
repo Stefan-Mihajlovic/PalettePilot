@@ -30,7 +30,13 @@ await route.fulfill({status:200,contentType:'application/json',body:JSON.stringi
 });
 const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));
 await page.goto(`chrome-extension://${id}/index.html`);await page.waitForFunction(()=>trialState?.status==='eligible');
-assert.deepEqual(requests,['/v1/trial/status']);await page.locator('#settings-button').click();await page.locator('#start-trial').scrollIntoViewIfNeeded();
+assert.deepEqual(requests,['/v1/trial/status']);
+await require('./random-browser.cjs')(page);
+assert.equal(await page.locator('#export-formats button:disabled').count(),8);
+await page.click('[data-view-target=extract]');
+assert.equal(await page.locator('#extraction-results-card').isVisible(),false);
+await page.click('[data-view-target=home]');
+await page.locator('#settings-button').click();await page.locator('#start-trial').scrollIntoViewIfNeeded();
 await page.screenshot({path:'/tmp/palette-trial-eligible.png'});
 await page.locator('#start-trial').click();await page.waitForFunction(()=>proPlan==='trial');assert.equal(await page.locator('#pro-badge').textContent(),'Trial');
 assert.equal(await worker.evaluate(()=>hasProAccess()),true);
@@ -49,6 +55,7 @@ await page.locator('.pro-license-entry summary').click();
 await page.locator('#license-key-input').fill('PPL-ABCDE-ABCDE-ABCDE-ABCDE-ABCDE');await page.locator('#activate-pro').click();await page.waitForFunction(()=>proPlan==='lifetime');await side.waitForFunction(()=>proPlan==='lifetime');
 assert.equal(await page.locator('#trial-card').isVisible(),false);assert.equal(await worker.evaluate(()=>hasProAccess()),true);
 await page.locator('#dismiss-pro-welcome').click();await page.locator('#theme-input').check();await page.screenshot({path:'/tmp/palette-pro-light.png'});
+await require('./workspace-browser.cjs')(page, side);
 assert.deepEqual(errors,[]);console.log('PASS: real unpacked extension opt-in, start, offline reopen, side-panel sync, cancellation, expiry, data retention, paid upgrade and worker access; no browser errors.');
 }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(error=>{console.error(error);process.exitCode=1});
